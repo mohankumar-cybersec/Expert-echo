@@ -103,6 +103,7 @@
               ('library', '/library', 'Library'),
               ('gaps', '/gaps', 'Gaps'),
               ('audit', '/audit', 'Audit'),
+              ('connect', '/connect', 'Connect Agent'),
             ] %}
             {% for key, href, label in nav_items %}
             <a
@@ -118,8 +119,8 @@
           </nav>
 
           <a
-            href="/audit?filter=agent"
-            title="Model Context Protocol endpoint active at /mcp"
+            href="/connect"
+            title="Model Context Protocol endpoint active at /mcp — click to connect an agent"
             class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#E3EFE7] border border-[#1F4D3A]/15 text-xs font-semibold text-[#1F4D3A] hover:bg-[#d6e8dc] transition"
           >
             <span class="relative flex h-2 w-2">

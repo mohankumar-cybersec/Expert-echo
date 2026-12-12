@@ -118,3 +118,18 @@ The 4 MCP tools (`search_expert_knowledge`, `get_knowledge_record`, `list_knowle
   ![Gaps Screenshot Placeholder](docs/screenshots/gaps.png)
 - **Audit Log (`/audit`)**
   ![Audit Screenshot Placeholder](docs/screenshots/audit.png)
+
+## Deploy
+
+Expert Echo runs as a single web service (web UI + REST API + MCP server at `/mcp/`).
+
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Environment variables:** `GEMINI_API_KEY` (required), `GEMINI_MODEL` (optional, default `gemini-3.5-flash-lite`), `DATABASE_PATH` (optional)
+- **Python:** 3.11 (see `.python-version`)
+
+On a fresh server the database is created and seeded with demo data automatically.
+
+To reset the demo data locally: `python -m app.seed --reset`
+
+After deploying, open `/connect` on your URL to get the MCP endpoint and a ready-to-paste `mcp.json` for Cursor.

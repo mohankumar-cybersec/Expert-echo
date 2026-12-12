@@ -22,6 +22,13 @@ mcp_app = mcp.http_app(path="/", transport="streamable-http")
 async def lifespan(fastapi_app: FastAPI):
     """Initialize SQLite schema and manage FastMCP streamable-HTTP session lifespan."""
     init_db()
+    # Auto-seed demo data on a fresh server (e.g. a new cloud deploy).
+    with get_db() as conn:
+        has_experts = conn.execute("SELECT COUNT(*) FROM experts").fetchone()[0] > 0
+    if not has_experts:
+        from app.seed import seed_database
+
+        seed_database()
     async with mcp_app.lifespan(fastapi_app):
         yield
 

@@ -292,6 +292,15 @@ def gaps_page(
     )
 
 
+@router.get("/connect", response_class=HTMLResponse)
+def connect_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="connect.html",
+        context={"active_page": "connect"},
+    )
+
+
 @router.get("/audit", response_class=HTMLResponse)
 def audit_page(
     request: Request,
