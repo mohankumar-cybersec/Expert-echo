@@ -14,8 +14,11 @@ from app.db import (
     compute_area_gaps,
     get_dashboard_data,
     get_db,
+    get_scenarios_by_area,
+    list_area_scenarios,
     list_areas,
     log_audit,
+    normalize_scenario_tags,
     search_library_records,
     utc_now_iso,
 )
@@ -129,13 +132,23 @@ def review_page(request: Request) -> HTMLResponse:
             ORDER BY kr.id DESC
             """
         ).fetchall()
-        drafts = [dict(r) for r in draft_rows]
+        scenarios_by_area = get_scenarios_by_area(conn)
+        drafts = []
+        for r in draft_rows:
+            rec = dict(r)
+            rec["selected_tags_lower"] = [
+                t.strip().lower()
+                for t in str(rec.get("scenario_tags") or "").split(",")
+                if t.strip()
+            ]
+            drafts.append(rec)
     return templates.TemplateResponse(
         request=request,
         name="review.html",
         context={
             "active_page": "review",
             "drafts": drafts,
+            "scenarios_by_area": scenarios_by_area,
         },
     )
 
@@ -363,6 +376,7 @@ def extract_interview_knowledge(interview_id: int) -> dict[str, Any]:
         transcript = json.loads(interview["transcript_json"] or "[]")
         area = interview["area"]
         expert_dict = dict(expert)
+        scenario_names = list_area_scenarios(conn, area)
 
     expert_turns = [t for t in transcript if t.get("role") == "expert" and t.get("content", "").strip()]
     if not expert_turns:
@@ -372,7 +386,12 @@ def extract_interview_knowledge(interview_id: int) -> dict[str, Any]:
         )
 
     try:
-        extracted = extract_records(transcript, expert_dict, area)
+        extracted = extract_records(
+            transcript,
+            expert_dict,
+            area,
+            scenario_names=scenario_names,
+        )
     except Exception as exc:
         raise _friendly_gemini_error(exc) from exc
 
@@ -446,6 +465,9 @@ def list_library_records_api(
 
 
 def _apply_record_update(conn: Any, record_id: int, payload: KnowledgeRecordUpdateRequest) -> None:
+    area = payload.area.strip()
+    allowed_scenarios = list_area_scenarios(conn, area)
+    normalized_tags = normalize_scenario_tags(payload.scenario_tags, allowed_scenarios)
     conn.execute(
         """
         UPDATE knowledge_records
@@ -464,7 +486,7 @@ def _apply_record_update(conn: Any, record_id: int, payload: KnowledgeRecordUpda
         WHERE id = ?
         """,
         (
-            payload.area.strip(),
+            area,
             payload.equipment_or_process.strip(),
             payload.situation.strip(),
             payload.symptoms.strip(),
@@ -472,7 +494,7 @@ def _apply_record_update(conn: Any, record_id: int, payload: KnowledgeRecordUpda
             payload.decisions.strip(),
             payload.troubleshooting.strip(),
             payload.lessons_learned.strip(),
-            payload.scenario_tags.strip(),
+            normalized_tags,
             payload.classification,
             payload.access,
             record_id,

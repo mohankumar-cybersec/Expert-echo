@@ -10,7 +10,8 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from app.models import ExtractedRecordsPayload, SuggestedQuestionsPayload
+from app.db import get_db, list_area_scenarios, normalize_scenario_tags
+from app.models import ExtractedRecordsPayload, RetagPayload, SuggestedQuestionsPayload
 
 load_dotenv()
 
@@ -131,11 +132,37 @@ def next_interview_question(transcript: Any, area: str) -> str:
     return text
 
 
-def extract_records(transcript: Any, expert: Any, area: str) -> list[dict[str, Any]]:
+def extract_records(
+    transcript: Any,
+    expert: Any,
+    area: str,
+    scenario_names: list[str] | None = None,
+) -> list[dict[str, Any]]:
     """Extract structured knowledge_records JSON matching the SQLite schema."""
     client = _get_client()
     formatted_transcript = _format_transcript(transcript)
     expert_summary, expert_id = _format_expert(expert)
+
+    if scenario_names is None:
+        with get_db() as conn:
+            scenario_names = list_area_scenarios(conn, area)
+
+    if scenario_names:
+        scenario_list_block = "\n".join(f"- {name}" for name in scenario_names)
+        scenario_rule = (
+            "- For scenario_tags, choose ONE OR MORE exact scenario names from the Official "
+            "Scenarios list below, separated by commas. Do NOT invent new tags, snake_case "
+            "variants, or anything not in that list.\n"
+        )
+        scenario_prompt_section = (
+            f"Official Scenarios for {area} (use ONLY exact names from this list for scenario_tags):\n"
+            f"{scenario_list_block}\n\n"
+        )
+    else:
+        scenario_rule = (
+            "- Format scenario_tags as a concise comma-separated list of relevant scenario names.\n"
+        )
+        scenario_prompt_section = ""
 
     system_instruction = (
         "You extract structured, reusable operational knowledge records from an interview "
@@ -145,8 +172,7 @@ def extract_records(transcript: Any, expert: Any, area: str) -> list[dict[str, A
         "- Stay strictly faithful to what the expert actually said; do not invent steps, "
         "readings, or SOP citations.\n"
         "- Use concise, actionable technical language for every field.\n"
-        "- Format scenario_tags as a comma-separated list of lowercase snake_case tags "
-        "(e.g. 'pump_vibration, bearing_wear, cavitation').\n"
+        f"{scenario_rule}"
         "- Set classification to 'personal_experience' unless the expert explicitly cites "
         "a formal SOP ('official_procedure') or a peer/lab-verified standard ('verified')."
     )
@@ -154,6 +180,7 @@ def extract_records(transcript: Any, expert: Any, area: str) -> list[dict[str, A
     prompt = (
         f"Operational Area: {area}\n"
         f"Expert: {expert_summary}\n\n"
+        f"{scenario_prompt_section}"
         f"Interview Transcript:\n{formatted_transcript}\n\n"
         "Extract all distinct knowledge records matching the required JSON schema."
     )
@@ -178,6 +205,10 @@ def extract_records(transcript: Any, expert: Any, area: str) -> list[dict[str, A
     for item in parsed.records:
         record_dict = item.model_dump()
         record_dict["area"] = record_dict.get("area") or area
+        record_dict["scenario_tags"] = normalize_scenario_tags(
+            record_dict.get("scenario_tags", ""),
+            scenario_names,
+        )
         if record_dict.get("classification") not in VALID_CLASSIFICATIONS:
             record_dict["classification"] = "personal_experience"
         record_dict["status"] = "draft"
@@ -187,6 +218,60 @@ def extract_records(transcript: Any, expert: Any, area: str) -> list[dict[str, A
         results.append(record_dict)
 
     return results
+
+
+def choose_matching_scenarios(
+    record: dict[str, Any],
+    scenario_names: list[str],
+) -> str:
+    """Ask Gemini to select matching official scenario names for an existing knowledge record."""
+    if not scenario_names:
+        return str(record.get("scenario_tags", ""))
+
+    client = _get_client()
+    scenario_list_block = "\n".join(f"- {name}" for name in scenario_names)
+
+    system_instruction = (
+        "You classify an existing operational knowledge record into official checklist scenarios.\n"
+        "Rules:\n"
+        "- Return ONLY exact scenario names copied verbatim from the Official Scenarios list.\n"
+        "- Select one or more scenarios that genuinely match the record's equipment, situation, "
+        "symptoms, troubleshooting, and lessons learned.\n"
+        "- Never invent new scenario names."
+    )
+
+    prompt = (
+        f"Operational Area: {record.get('area', '')}\n\n"
+        f"Official Scenarios (choose ONLY exact names from this list):\n{scenario_list_block}\n\n"
+        f"Knowledge Record:\n"
+        f"- Equipment/Process: {record.get('equipment_or_process', '')}\n"
+        f"- Situation: {record.get('situation', '')}\n"
+        f"- Symptoms: {record.get('symptoms', '')}\n"
+        f"- Expert Observations: {record.get('expert_observations', '')}\n"
+        f"- Decisions: {record.get('decisions', '')}\n"
+        f"- Troubleshooting: {record.get('troubleshooting', '')}\n"
+        f"- Lessons Learned: {record.get('lessons_learned', '')}\n"
+        f"- Current Tags: {record.get('scenario_tags', '')}\n\n"
+        "Return the matching official scenario names in JSON."
+    )
+
+    response = client.models.generate_content(
+        model=DEFAULT_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=RetagPayload,
+            temperature=0.0,
+        ),
+    )
+
+    raw_text = (response.text or "").strip()
+    if not raw_text:
+        return ""
+
+    parsed = RetagPayload.model_validate_json(raw_text)
+    return normalize_scenario_tags(parsed.scenario_tags, scenario_names)
 
 
 def suggest_gap_questions(

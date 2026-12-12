@@ -170,3 +170,12 @@ class KnowledgeRecordUpdateRequest(BaseModel):
 class SuggestQuestionsRequest(BaseModel):
     area: str = Field(min_length=1)
     scenario: str | None = None
+
+
+class RetagPayload(BaseModel):
+    """Structured scenario tag selection returned by Gemini."""
+
+    scenario_tags: list[str] = Field(
+        default_factory=list,
+        description="One or more exact official scenario names from the provided list.",
+    )

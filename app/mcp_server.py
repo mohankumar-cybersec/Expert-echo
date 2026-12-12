@@ -145,17 +145,11 @@ def get_knowledge_record(record_id: int) -> dict[str, Any]:
         log_audit(
             conn,
             record_id=record_id if exists else None,
-            action=f"mcp:get_knowledge_record id={record_id} (blocked_or_missing)",
+            action="mcp:get_knowledge_record (unavailable)",
             actor="agent",
         )
         return {
-            "found": False,
-            "record_id": record_id,
-            "error": (
-                "Knowledge record not available. Only records with status='approved' "
-                "and access!='private' are accessible."
-            ),
-            "disclaimer": DISCLAIMER,
+            "message": "Record not found or not available to agents.",
         }
 
 

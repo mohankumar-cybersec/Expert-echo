@@ -18,7 +18,7 @@
       type="text"
       name="q"
       value="{{ q }}"
-      placeholder="Search equipment, symptoms, decisions, tags (FTS5)..."
+      placeholder="Search equipment, symptoms, tags, contributor name or role..."
       class="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
     />
     <select
@@ -81,6 +81,19 @@
           <p class="text-xs text-slate-500 mt-1">
             Area: <strong class="text-slate-700">{{ rec.area }}</strong> &bull; Record #{{ rec.id }}
           </p>
+          {% set tag_items = rec.scenario_tags.split(',') if rec.scenario_tags else [] %}
+          {% if tag_items %}
+          <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            {% for raw_tag in tag_items %}
+              {% set tag = raw_tag.strip() %}
+              {% if tag %}
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                {{ tag }}
+              </span>
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
         </div>
 
         <div id="action-cell-{{ rec.id }}" class="shrink-0">

@@ -118,8 +118,26 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-600 mb-1">Scenario Tags (comma-separated)</label>
-        <input data-field="scenario_tags" type="text" value="{{ rec.scenario_tags }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        <label class="block text-xs font-semibold text-slate-600 mb-2">Scenario Tags</label>
+        {% set area_scenarios = scenarios_by_area.get(rec.area, []) %}
+        <div id="scenario-checkboxes-{{ rec.id }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          {% if area_scenarios %}
+            {% for sc_name in area_scenarios %}
+            <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer rounded-lg px-2 py-1 hover:bg-white transition">
+              <input
+                type="checkbox"
+                data-tag-checkbox="{{ rec.id }}"
+                value="{{ sc_name }}"
+                {{ 'checked' if sc_name.lower() in rec.selected_tags_lower else '' }}
+                class="rounded border-slate-300 text-[#0d9488] focus:ring-[#0d9488]"
+              />
+              <span>{{ sc_name }}</span>
+            </label>
+            {% endfor %}
+          {% else %}
+            <input data-field="scenario_tags" type="text" value="{{ rec.scenario_tags }}" class="col-span-full w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+          {% endif %}
+        </div>
       </div>
     </div>
     {% endfor %}
@@ -138,14 +156,56 @@
 
 {% block scripts %}
 <script>
+  const SCENARIOS_BY_AREA = {{ scenarios_by_area | tojson }};
+
   function collectCardPayload(recordId) {
     const card = document.getElementById(`draft-card-${recordId}`);
     const payload = {};
     card.querySelectorAll('[data-field]').forEach((el) => {
       payload[el.dataset.field] = el.value;
     });
+    const checkboxes = card.querySelectorAll(`[data-tag-checkbox="${recordId}"]`);
+    if (checkboxes.length > 0) {
+      payload.scenario_tags = Array.from(checkboxes)
+        .filter((cb) => cb.checked)
+        .map((cb) => cb.value)
+        .join(', ');
+    }
     return payload;
   }
+
+  document.querySelectorAll('[id^="draft-card-"]').forEach((card) => {
+    const recordId = card.id.replace('draft-card-', '');
+    const areaInput = card.querySelector('[data-field="area"]');
+    const boxWrap = document.getElementById(`scenario-checkboxes-${recordId}`);
+    if (!areaInput || !boxWrap) return;
+
+    areaInput.addEventListener('change', () => {
+      const matchedKey = Object.keys(SCENARIOS_BY_AREA).find(
+        (k) => k.toLowerCase() === areaInput.value.trim().toLowerCase()
+      );
+      const scenarios = matchedKey ? SCENARIOS_BY_AREA[matchedKey] : [];
+      if (scenarios.length === 0) {
+        boxWrap.innerHTML = `<input data-field="scenario_tags" type="text" value="" placeholder="Scenario tags" class="col-span-full w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />`;
+        return;
+      }
+      const checkedSet = new Set(
+        Array.from(card.querySelectorAll(`[data-tag-checkbox="${recordId}"]:checked`)).map((cb) => cb.value.toLowerCase())
+      );
+      boxWrap.innerHTML = scenarios.map((scName) => `
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer rounded-lg px-2 py-1 hover:bg-white transition">
+          <input
+            type="checkbox"
+            data-tag-checkbox="${recordId}"
+            value="${escapeHtml(scName)}"
+            ${checkedSet.has(scName.toLowerCase()) ? 'checked' : ''}
+            class="rounded border-slate-300 text-[#0d9488] focus:ring-[#0d9488]"
+          />
+          <span>${escapeHtml(scName)}</span>
+        </label>
+      `).join('');
+    });
+  });
 
   function updateAccessBadge(recordId, value) {
     const badge = document.getElementById(`access-badge-${recordId}`);

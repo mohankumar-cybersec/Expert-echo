@@ -410,13 +410,69 @@ def list_areas(conn: sqlite3.Connection) -> list[str]:
     return [row[0] for row in rows if row[0]]
 
 
+def list_area_scenarios(conn: sqlite3.Connection, area: str) -> list[str]:
+    """Return official scenario names configured for a given operational area."""
+    rows = conn.execute(
+        """
+        SELECT name
+        FROM scenarios
+        WHERE LOWER(area) = LOWER(?)
+        ORDER BY id ASC
+        """,
+        (area,),
+    ).fetchall()
+    return [row[0] for row in rows]
+
+
+def get_scenarios_by_area(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Return a mapping of area name -> ordered list of official scenario names."""
+    rows = conn.execute(
+        "SELECT area, name FROM scenarios ORDER BY area ASC, id ASC"
+    ).fetchall()
+    mapping: dict[str, list[str]] = {}
+    for row in rows:
+        mapping.setdefault(row["area"], []).append(row["name"])
+    return mapping
+
+
+def normalize_scenario_tags(
+    raw_tags: str | list[str],
+    allowed_scenarios: list[str],
+) -> str:
+    """Validate and normalize scenario tags against an area's official scenario names."""
+    if isinstance(raw_tags, str):
+        candidates = [part.strip() for part in raw_tags.split(",") if part.strip()]
+    else:
+        candidates = [str(part).strip() for part in raw_tags if str(part).strip()]
+
+    if not allowed_scenarios:
+        seen: list[str] = []
+        seen_lower: set[str] = set()
+        for tag in candidates:
+            key = tag.lower()
+            if key not in seen_lower:
+                seen_lower.add(key)
+                seen.append(tag)
+        return ", ".join(seen)
+
+    official_by_lower = {name.strip().lower(): name for name in allowed_scenarios}
+    normalized: list[str] = []
+    seen_official: set[str] = set()
+    for tag in candidates:
+        matched = official_by_lower.get(tag.lower())
+        if matched and matched not in seen_official:
+            seen_official.add(matched)
+            normalized.append(matched)
+    return ", ".join(normalized)
+
+
 def search_library_records(
     conn: sqlite3.Connection,
     query: str = "",
     area: str | None = None,
     limit: int = 100,
 ) -> list[dict[str, Any]]:
-    """List or FTS5-search approved and revoked records for the Knowledge Library."""
+    """List or search approved and revoked records using FTS5 plus expert name/role LIKE matching."""
     cleaned = query.strip()
     if cleaned:
         fts_hits = search_knowledge_records(
@@ -426,7 +482,44 @@ def search_library_records(
             limit=limit,
             approved_only=False,
         )
-        return [row for row in fts_hits if row["status"] in ("approved", "revoked")]
+        combined: list[dict[str, Any]] = []
+        seen_ids: set[int] = set()
+        for row in fts_hits:
+            if row["status"] in ("approved", "revoked") and row["id"] not in seen_ids:
+                seen_ids.add(row["id"])
+                combined.append(row)
+
+        like_pattern = f"%{cleaned}%"
+        like_conditions = [
+            "kr.status IN ('approved', 'revoked')",
+            "(LOWER(e.name) LIKE LOWER(?) OR LOWER(e.role) LIKE LOWER(?))",
+        ]
+        like_params: list[Any] = [like_pattern, like_pattern]
+        if area:
+            like_conditions.append("LOWER(kr.area) = LOWER(?)")
+            like_params.append(area)
+        like_params.append(limit)
+
+        like_sql = f"""
+            SELECT
+                kr.*,
+                e.name AS expert_name,
+                e.role AS expert_role,
+                e.years_experience AS expert_years_experience,
+                e.organization AS expert_organization
+            FROM knowledge_records kr
+            JOIN experts e ON e.id = kr.expert_id
+            WHERE {' AND '.join(like_conditions)}
+            ORDER BY COALESCE(kr.approved_at, kr.recorded_at) DESC, kr.id DESC
+            LIMIT ?
+        """
+        for row in conn.execute(like_sql, like_params).fetchall():
+            rec = dict(row)
+            if rec["id"] not in seen_ids:
+                seen_ids.add(rec["id"])
+                combined.append(rec)
+
+        return combined[:limit]
 
     conditions = ["kr.status IN ('approved', 'revoked')"]
     params: list[Any] = []
