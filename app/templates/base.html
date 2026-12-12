@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Expert Echo{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              900: '#0f172a',
+              800: '#1e293b',
+            },
+            tealaccent: {
+              600: '#0d9488',
+              700: '#0f766e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
+  <header class="bg-[#0f172a] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <a href="/" class="flex items-start sm:items-center gap-3 group">
+          <div class="w-10 h-10 rounded-xl bg-[#0d9488] flex items-center justify-center font-bold text-lg text-white shadow-sm shrink-0">
+            EE
+          </div>
+          <div>
+            <div class="text-xl font-bold tracking-tight text-white group-hover:text-teal-300 transition">
+              Expert Echo
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300">
+              Because valuable knowledge should never retire with the people who possess it.
+            </p>
+          </div>
+        </a>
+
+        <nav aria-label="Primary" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {% set nav_items = [
+            ('dashboard', '/', 'Dashboard'),
+            ('interview', '/interview', 'Interview'),
+            ('review', '/review', 'Review'),
+            ('library', '/library', 'Library'),
+            ('gaps', '/gaps', 'Gaps'),
+            ('audit', '/audit', 'Audit'),
+          ] %}
+          {% for key, href, label in nav_items %}
+          <a
+            href="{{ href }}"
+            class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-[#0d9488] text-white shadow-sm' if active_page == key else 'text-slate-300 hover:text-white hover:bg-slate-800' }}"
+          >
+            {{ label }}
+          </a>
+          {% endfor %}
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Expert Echo — Approved Field Knowledge with Full Attribution</span>
+      <span>MCP Streamable HTTP: <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">/mcp</code></span>
+    </div>
+  </footer>
+
+  <script>
+    async function apiFetch(url, options = {}) {
+      const response = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+      const text = await response.text();
+      let data = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { detail: text || 'Unexpected server response.' };
+      }
+      if (!response.ok) {
+        const message = data.detail || `Request failed (${response.status})`;
+        throw new Error(message);
+      }
+      return data;
+    }
+
+    function showBanner(containerId, message, type = 'error') {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const styles = type === 'success'
+        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        : 'bg-red-50 border-red-200 text-red-800';
+      el.className = `rounded-xl border px-4 py-3 text-sm mb-4 flex items-start justify-between gap-3 ${styles}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span><button type="button" onclick="this.parentElement.classList.add('hidden')" class="font-semibold opacity-70 hover:opacity-100">&times;</button>`;
+      el.classList.remove('hidden');
+    }
+
+    function hideBanner(containerId) {
+      const el = document.getElementById(containerId);
+      if (el) el.classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

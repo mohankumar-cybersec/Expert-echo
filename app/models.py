@@ -134,3 +134,39 @@ class SuggestedQuestionsPayload(BaseModel):
     """Structured list of gap-closing interview questions returned by Gemini."""
 
     questions: list[SuggestedQuestion] = Field(default_factory=list)
+
+
+class ExpertCreateRequest(BaseModel):
+    name: str = Field(min_length=1)
+    role: str = Field(min_length=1)
+    years_experience: int = Field(ge=0)
+    organization: str = Field(min_length=1)
+
+
+class InterviewStartRequest(BaseModel):
+    expert_id: int
+    area: str = Field(min_length=1)
+    scenario: str | None = None
+
+
+class InterviewMessageRequest(BaseModel):
+    answer: str = Field(min_length=1)
+
+
+class KnowledgeRecordUpdateRequest(BaseModel):
+    area: str = Field(min_length=1)
+    equipment_or_process: str = Field(min_length=1)
+    situation: str = Field(min_length=1)
+    symptoms: str = Field(min_length=1)
+    expert_observations: str = Field(min_length=1)
+    decisions: str = Field(min_length=1)
+    troubleshooting: str = Field(min_length=1)
+    lessons_learned: str = Field(min_length=1)
+    scenario_tags: str = ""
+    classification: Classification = "personal_experience"
+    access: AccessLevel = "team"
+
+
+class SuggestQuestionsRequest(BaseModel):
+    area: str = Field(min_length=1)
+    scenario: str | None = None

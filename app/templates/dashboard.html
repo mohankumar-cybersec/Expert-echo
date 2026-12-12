@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Expert Echo{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Knowledge Dashboard</h1>
+      <p class="text-sm text-slate-600 mt-1">
+        Overview of captured expert knowledge, review queue, scenario coverage, and AI agent access.
+      </p>
+    </div>
+    <a
+      href="/interview"
+      class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition"
+    >
+      + Start Expert Interview
+    </a>
+  </div>
+
+  <!-- Stat Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Experts</div>
+      <div class="mt-2 text-3xl font-bold text-slate-900">{{ stats.counts.experts }}</div>
+      <p class="mt-1 text-xs text-slate-500">Registered domain contributors</p>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Approved Records</div>
+      <div class="mt-2 text-3xl font-bold text-emerald-700">{{ stats.counts.approved_records }}</div>
+      <p class="mt-1 text-xs text-slate-500">Verified &amp; active in Library</p>
+    </div>
+
+    <a href="/review" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:border-[#0d9488] transition block">
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Drafts Awaiting Review</div>
+      <div class="mt-2 text-3xl font-bold text-slate-800">{{ stats.counts.drafts_awaiting_review }}</div>
+      <p class="mt-1 text-xs text-[#0d9488] font-medium">Open review queue &rarr;</p>
+    </a>
+
+    <a href="/audit?filter=agent" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:border-[#0d9488] transition block">
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Agent Queries</div>
+      <div class="mt-2 text-3xl font-bold text-[#0d9488]">{{ stats.counts.agent_queries }}</div>
+      <p class="mt-1 text-xs text-slate-500">MCP calls logged in audit trail</p>
+    </a>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- 5 Most Recent Approved Records -->
+    <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-slate-900">Recent Approved Knowledge</h2>
+        <a href="/library" class="text-sm font-medium text-[#0d9488] hover:underline">View all &rarr;</a>
+      </div>
+
+      {% if stats.recent_approved %}
+      <div class="divide-y divide-slate-100">
+        {% for rec in stats.recent_approved %}
+        <div class="py-4 first:pt-0 last:pb-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold text-slate-900">{{ rec.equipment_or_process }}</h3>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
+                approved
+              </span>
+              {% if rec.access == 'private' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                private
+              </span>
+              {% else %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                {{ rec.access }}
+              </span>
+              {% endif %}
+            </div>
+          </div>
+          <p class="text-sm text-slate-600 mt-1">{{ rec.lessons_learned }}</p>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <span>Area: <strong class="text-slate-700">{{ rec.area }}</strong></span>
+            <span>Contributor: <strong class="text-slate-700">{{ rec.expert_name }}</strong> ({{ rec.expert_role }}, {{ rec.expert_years_experience }} yrs)</span>
+            <span>Approved: {{ rec.approved_at or rec.recorded_at }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-sm text-slate-500">No approved records yet. Start an interview to capture knowledge.</p>
+      {% endif %}
+    </div>
+
+    <!-- Mini Coverage Summary -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold text-slate-900">Coverage Summary</h2>
+          <a href="/gaps" class="text-sm font-medium text-[#0d9488] hover:underline">Explore gaps &rarr;</a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 text-center mb-6">
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+            <div class="text-2xl font-bold text-emerald-700">{{ stats.coverage_totals.covered }}</div>
+            <div class="text-xs font-medium text-emerald-800 mt-0.5">Covered</div>
+          </div>
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3">
+            <div class="text-2xl font-bold text-amber-700">{{ stats.coverage_totals.thin }}</div>
+            <div class="text-xs font-medium text-amber-800 mt-0.5">Thin</div>
+          </div>
+          <div class="rounded-xl bg-red-50 border border-red-200 p-3">
+            <div class="text-2xl font-bold text-red-700">{{ stats.coverage_totals.missing }}</div>
+            <div class="text-xs font-medium text-red-800 mt-0.5">Missing</div>
+          </div>
+        </div>
+
+        {% if stats.area_breakdowns %}
+        <div class="space-y-3">
+          {% for ab in stats.area_breakdowns %}
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div class="flex items-center justify-between text-sm font-medium text-slate-800">
+              <span>{{ ab.area }}</span>
+              <span class="text-xs text-slate-500">{{ ab.total_scenarios }} scenarios</span>
+            </div>
+            <div class="mt-2 h-2 w-full rounded-full bg-slate-200 overflow-hidden flex">
+              {% set total = ab.total_scenarios or 1 %}
+              <div class="bg-emerald-500" style="width: {{ (ab.covered / total * 100) | round(1) }}%"></div>
+              <div class="bg-amber-400" style="width: {{ (ab.thin / total * 100) | round(1) }}%"></div>
+              <div class="bg-red-500" style="width: {{ (ab.missing / total * 100) | round(1) }}%"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-500">No checklist scenarios defined yet.</p>
+        {% endif %}
+      </div>
+
+      <a
+        href="/gaps"
+        class="mt-6 w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+      >
+        Detect Missing Knowledge
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

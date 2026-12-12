@@ -395,3 +395,113 @@ def compute_area_gaps(conn: sqlite3.Connection, area: str) -> dict[str, Any]:
         "scenarios": scenario_items,
         "approved_records": records,
     }
+
+
+def list_areas(conn: sqlite3.Connection) -> list[str]:
+    """Return sorted distinct operational areas across scenarios and knowledge records."""
+    rows = conn.execute(
+        """
+        SELECT DISTINCT area FROM scenarios
+        UNION
+        SELECT DISTINCT area FROM knowledge_records
+        ORDER BY area ASC
+        """
+    ).fetchall()
+    return [row[0] for row in rows if row[0]]
+
+
+def search_library_records(
+    conn: sqlite3.Connection,
+    query: str = "",
+    area: str | None = None,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """List or FTS5-search approved and revoked records for the Knowledge Library."""
+    cleaned = query.strip()
+    if cleaned:
+        fts_hits = search_knowledge_records(
+            conn,
+            query=cleaned,
+            area=area or None,
+            limit=limit,
+            approved_only=False,
+        )
+        return [row for row in fts_hits if row["status"] in ("approved", "revoked")]
+
+    conditions = ["kr.status IN ('approved', 'revoked')"]
+    params: list[Any] = []
+    if area:
+        conditions.append("LOWER(kr.area) = LOWER(?)")
+        params.append(area)
+    params.append(limit)
+
+    sql = f"""
+        SELECT
+            kr.*,
+            e.name AS expert_name,
+            e.role AS expert_role,
+            e.years_experience AS expert_years_experience,
+            e.organization AS expert_organization
+        FROM knowledge_records kr
+        JOIN experts e ON e.id = kr.expert_id
+        WHERE {' AND '.join(conditions)}
+        ORDER BY COALESCE(kr.approved_at, kr.recorded_at) DESC, kr.id DESC
+        LIMIT ?
+    """
+    rows = conn.execute(sql, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_dashboard_data(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Gather summary counts, recent approved records, and coverage totals for the dashboard."""
+    experts_count = conn.execute("SELECT COUNT(*) FROM experts").fetchone()[0]
+    approved_count = conn.execute(
+        "SELECT COUNT(*) FROM knowledge_records WHERE status = 'approved'"
+    ).fetchone()[0]
+    drafts_count = conn.execute(
+        "SELECT COUNT(*) FROM knowledge_records WHERE status = 'draft'"
+    ).fetchone()[0]
+    agent_queries_count = conn.execute(
+        "SELECT COUNT(*) FROM audit_log WHERE actor = 'agent'"
+    ).fetchone()[0]
+
+    recent_rows = conn.execute(
+        """
+        SELECT
+            kr.*,
+            e.name AS expert_name,
+            e.role AS expert_role,
+            e.years_experience AS expert_years_experience,
+            e.organization AS expert_organization
+        FROM knowledge_records kr
+        JOIN experts e ON e.id = kr.expert_id
+        WHERE kr.status = 'approved'
+        ORDER BY COALESCE(kr.approved_at, kr.recorded_at) DESC, kr.id DESC
+        LIMIT 5
+        """
+    ).fetchall()
+
+    areas = list_areas(conn)
+    coverage_totals = {"covered": 0, "thin": 0, "missing": 0, "total_scenarios": 0}
+    area_breakdowns: list[dict[str, Any]] = []
+    for area_name in areas:
+        gap = compute_area_gaps(conn, area_name)
+        s = gap["summary"]
+        coverage_totals["covered"] += s["covered"]
+        coverage_totals["thin"] += s["thin"]
+        coverage_totals["missing"] += s["missing"]
+        coverage_totals["total_scenarios"] += s["total_scenarios"]
+        if s["total_scenarios"] > 0:
+            area_breakdowns.append({"area": area_name, **s})
+
+    return {
+        "counts": {
+            "experts": experts_count,
+            "approved_records": approved_count,
+            "drafts_awaiting_review": drafts_count,
+            "agent_queries": agent_queries_count,
+        },
+        "recent_approved": [dict(r) for r in recent_rows],
+        "coverage_totals": coverage_totals,
+        "area_breakdowns": area_breakdowns,
+    }

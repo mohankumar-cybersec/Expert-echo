@@ -14,7 +14,9 @@ Expert-echo/
 │   ├── mcp_server.py # FastMCP tool definitions & attribution/audit enforcement
 │   ├── mcp_stdio.py # Stdio MCP entrypoint for local MCP clients
 │   ├── models.py    # Pydantic models and structured extraction schemas
-│   └── seed.py      # Demo seed script ("Water Treatment Plant")
+│   ├── routes.py    # Jinja2 page routes and REST API endpoints
+│   ├── seed.py      # Demo seed script ("Water Treatment Plant")
+│   └── templates/   # Jinja2 + Tailwind CDN UI templates
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
@@ -90,3 +92,29 @@ The 4 MCP tools (`search_expert_knowledge`, `get_knowledge_record`, `list_knowle
   ```bash
   python -m app.mcp_stdio
   ```
+
+## Web Pages
+
+| Route | Page | Description |
+| --- | --- | --- |
+| `/` | Dashboard | Stat cards (experts, approved records, drafts awaiting review, agent queries), 5 most recent approved records, and scenario coverage summary. |
+| `/interview` | Interview | Pick or create an expert, choose an operational area, chat with Gemini (`gemini-3.5-flash-lite`), and click **Finish & Extract Knowledge** to generate drafts. |
+| `/review` | Review | Edit extracted draft fields, set classification and access (`private`, `team`, `organization`), and **Save**, **Approve**, or **Reject** with audit logging. |
+| `/library` | Library | FTS5 search and area filter over approved and revoked records with full attribution, **Revoke** confirmation, and **Restore**. |
+| `/gaps` | Gaps | Color-coded scenario coverage grid (`covered` green, `thin` amber, `missing` red) with Gemini-suggested interview questions and one-click gap interviews. |
+| `/audit` | Audit | Chronological `audit_log` table filterable by **All**, **Agent access** (highlighted in light teal), and **Expert actions**. |
+
+## Screenshots
+
+- **Dashboard (`/`)**
+  ![Dashboard Screenshot Placeholder](docs/screenshots/dashboard.png)
+- **AI Interview (`/interview`)**
+  ![Interview Screenshot Placeholder](docs/screenshots/interview.png)
+- **Draft Review (`/review`)**
+  ![Review Screenshot Placeholder](docs/screenshots/review.png)
+- **Knowledge Library (`/library`)**
+  ![Library Screenshot Placeholder](docs/screenshots/library.png)
+- **Gap Detection (`/gaps`)**
+  ![Gaps Screenshot Placeholder](docs/screenshots/gaps.png)
+- **Audit Log (`/audit`)**
+  ![Audit Screenshot Placeholder](docs/screenshots/audit.png)

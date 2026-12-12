@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Interview — Expert Echo{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">AI Knowledge-Capture Interview</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      Select an expert and operational area. Gemini asks scenario-based questions with follow-ups to surface tacit know-how.
+    </p>
+  </div>
+
+  <div id="interview-banner" class="hidden"></div>
+
+  <!-- Setup Card -->
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div>
+        <label for="expert-select" class="block text-sm font-medium text-slate-700 mb-1.5">Expert</label>
+        <select
+          id="expert-select"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
+        >
+          {% for exp in experts %}
+          <option value="{{ exp.id }}">
+            {{ exp.name }} — {{ exp.role }} ({{ exp.years_experience }} yrs, {{ exp.organization }})
+          </option>
+          {% endfor %}
+          <option value="__new__">+ New expert</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="area-input" class="block text-sm font-medium text-slate-700 mb-1.5">Operational Area</label>
+        <input
+          id="area-input"
+          type="text"
+          list="area-options"
+          value="{{ prefill_area }}"
+          placeholder="e.g. Water Treatment Plant"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
+        />
+        <datalist id="area-options">
+          {% for a in areas %}
+          <option value="{{ a }}"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+    </div>
+
+    {% if prefill_scenario %}
+    <div class="rounded-xl bg-teal-50 border border-teal-200 px-4 py-2.5 text-sm text-teal-900 flex items-center justify-between gap-2">
+      <span>Focused gap scenario: <strong id="scenario-focus-label">{{ prefill_scenario }}</strong></span>
+      <input type="hidden" id="scenario-input" value="{{ prefill_scenario }}" />
+    </div>
+    {% else %}
+    <input type="hidden" id="scenario-input" value="" />
+    {% endif %}
+
+    <!-- Inline New Expert Form -->
+    <div id="new-expert-form" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-4">
+      <div class="text-sm font-semibold text-slate-800">Add New Expert</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input id="new-expert-name" type="text" placeholder="Full name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        <input id="new-expert-role" type="text" placeholder="Role (e.g. Plant Operator)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        <input id="new-expert-years" type="number" min="0" placeholder="Years of experience" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+        <input id="new-expert-org" type="text" placeholder="Organization" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="save-expert-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-medium transition"
+        >
+          Save Expert
+        </button>
+        <button
+          id="cancel-expert-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-white transition"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <button
+        id="start-interview-btn"
+        type="button"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition disabled:opacity-50"
+      >
+        Start Interview
+      </button>
+      <span id="interview-status-badge" class="hidden px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
+        Interview active
+      </span>
+    </div>
+  </div>
+
+  <!-- Chat Panel -->
+  <div id="chat-panel" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div id="chat-messages" class="p-6 space-y-4 max-h-[28rem] overflow-y-auto bg-slate-50/70"></div>
+
+    <!-- Loading Spinner -->
+    <div id="gemini-spinner" class="hidden px-6 py-3 bg-teal-50 border-t border-teal-100 flex items-center gap-2.5 text-sm text-teal-800">
+      <svg class="animate-spin h-4 w-4 text-[#0d9488]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <span id="spinner-text">Gemini is thinking...</span>
+    </div>
+
+    <div class="p-5 border-t border-slate-200 bg-white space-y-3">
+      <textarea
+        id="expert-answer"
+        rows="3"
+        placeholder="Describe what you observed, decisions made, exact checks, and lessons learned..."
+        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
+      ></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button
+          id="send-answer-btn"
+          type="button"
+          class="px-5 py-2.5 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white text-sm font-semibold transition disabled:opacity-50"
+        >
+          Send Answer
+        </button>
+
+        <button
+          id="finish-extract-btn"
+          type="button"
+          class="px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition disabled:opacity-50"
+        >
+          Finish &amp; Extract Knowledge
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let currentInterviewId = null;
+  let previousExpertValue = document.getElementById('expert-select').value;
+
+  const expertSelect = document.getElementById('expert-select');
+  const newExpertForm = document.getElementById('new-expert-form');
+  const chatPanel = document.getElementById('chat-panel');
+  const chatMessages = document.getElementById('chat-messages');
+  const spinner = document.getElementById('gemini-spinner');
+  const spinnerText = document.getElementById('spinner-text');
+
+  function setBusy(isBusy, label = 'Gemini is thinking...') {
+    spinnerText.textContent = label;
+    spinner.classList.toggle('hidden', !isBusy);
+    document.getElementById('start-interview-btn').disabled = isBusy;
+    document.getElementById('send-answer-btn').disabled = isBusy;
+    document.getElementById('finish-extract-btn').disabled = isBusy;
+  }
+
+  function renderTranscript(transcript) {
+    chatMessages.innerHTML = '';
+    for (const turn of transcript) {
+      const isInterviewer = turn.role === 'interviewer' || turn.role === 'assistant';
+      const wrapper = document.createElement('div');
+      wrapper.className = isInterviewer ? 'flex justify-start' : 'flex justify-end';
+
+      const bubble = document.createElement('div');
+      bubble.className = isInterviewer
+        ? 'max-w-[85%] rounded-2xl rounded-tl-sm bg-white border border-slate-200 px-4 py-3 text-sm text-slate-800 shadow-sm'
+        : 'max-w-[85%] rounded-2xl rounded-tr-sm bg-[#0f172a] text-white px-4 py-3 text-sm shadow-sm';
+
+      bubble.innerHTML = `
+        <div class="text-[11px] font-semibold uppercase tracking-wider mb-1 ${isInterviewer ? 'text-[#0d9488]' : 'text-teal-300'}">
+          ${isInterviewer ? 'AI Interviewer' : 'Domain Expert'}
+        </div>
+        <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(turn.content)}</div>
+      `;
+      wrapper.appendChild(bubble);
+      chatMessages.appendChild(wrapper);
+    }
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  expertSelect.addEventListener('change', () => {
+    if (expertSelect.value === '__new__') {
+      newExpertForm.classList.remove('hidden');
+    } else {
+      previousExpertValue = expertSelect.value;
+      newExpertForm.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('cancel-expert-btn').addEventListener('click', () => {
+    newExpertForm.classList.add('hidden');
+    if (previousExpertValue && previousExpertValue !== '__new__') {
+      expertSelect.value = previousExpertValue;
+    }
+  });
+
+  document.getElementById('save-expert-btn').addEventListener('click', async () => {
+    hideBanner('interview-banner');
+    const name = document.getElementById('new-expert-name').value.trim();
+    const role = document.getElementById('new-expert-role').value.trim();
+    const years = parseInt(document.getElementById('new-expert-years').value, 10);
+    const organization = document.getElementById('new-expert-org').value.trim();
+
+    if (!name || !role || Number.isNaN(years) || years < 0 || !organization) {
+      showBanner('interview-banner', 'Please fill in name, role, years of experience, and organization.');
+      return;
+    }
+
+    try {
+      const created = await apiFetch('/api/experts', {
+        method: 'POST',
+        body: JSON.stringify({ name, role, years_experience: years, organization }),
+      });
+      const opt = document.createElement('option');
+      opt.value = created.id;
+      opt.textContent = `${created.name} — ${created.role} (${created.years_experience} yrs, ${created.organization})`;
+      const newOpt = expertSelect.querySelector('option[value="__new__"]');
+      expertSelect.insertBefore(opt, newOpt);
+      expertSelect.value = String(created.id);
+      previousExpertValue = String(created.id);
+      newExpertForm.classList.add('hidden');
+      document.getElementById('new-expert-name').value = '';
+      document.getElementById('new-expert-role').value = '';
+      document.getElementById('new-expert-years').value = '';
+      document.getElementById('new-expert-org').value = '';
+      showBanner('interview-banner', `Added expert ${created.name}.`, 'success');
+    } catch (err) {
+      showBanner('interview-banner', err.message);
+    }
+  });
+
+  document.getElementById('start-interview-btn').addEventListener('click', async () => {
+    hideBanner('interview-banner');
+    const expertId = expertSelect.value;
+    const area = document.getElementById('area-input').value.trim();
+    const scenario = document.getElementById('scenario-input').value.trim();
+
+    if (!expertId || expertId === '__new__') {
+      showBanner('interview-banner', 'Please select or save an expert first.');
+      return;
+    }
+    if (!area) {
+      showBanner('interview-banner', 'Please enter an operational area.');
+      return;
+    }
+
+    chatPanel.classList.remove('hidden');
+    setBusy(true, 'Gemini is preparing the opening scenario question...');
+    try {
+      const data = await apiFetch('/api/interviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          expert_id: Number(expertId),
+          area,
+          scenario: scenario || null,
+        }),
+      });
+      currentInterviewId = data.id;
+      document.getElementById('interview-status-badge').classList.remove('hidden');
+      renderTranscript(data.transcript);
+      document.getElementById('expert-answer').focus();
+    } catch (err) {
+      showBanner('interview-banner', err.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  document.getElementById('send-answer-btn').addEventListener('click', async () => {
+    hideBanner('interview-banner');
+    if (!currentInterviewId) {
+      showBanner('interview-banner', 'Start an interview first.');
+      return;
+    }
+    const answerEl = document.getElementById('expert-answer');
+    const answer = answerEl.value.trim();
+    if (!answer) {
+      showBanner('interview-banner', 'Please type an answer before sending.');
+      return;
+    }
+
+    setBusy(true, 'Gemini is generating a follow-up question...');
+    try {
+      const data = await apiFetch(`/api/interviews/${currentInterviewId}/message`, {
+        method: 'POST',
+        body: JSON.stringify({ answer }),
+      });
+      answerEl.value = '';
+      renderTranscript(data.transcript);
+    } catch (err) {
+      showBanner('interview-banner', err.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  document.getElementById('finish-extract-btn').addEventListener('click', async () => {
+    hideBanner('interview-banner');
+    if (!currentInterviewId) {
+      showBanner('interview-banner', 'Start an interview first.');
+      return;
+    }
+    setBusy(true, 'Gemini is extracting structured draft knowledge records...');
+    try {
+      const data = await apiFetch(`/api/interviews/${currentInterviewId}/extract`, {
+        method: 'POST',
+      });
+      window.location.href = data.redirect || '/review';
+    } catch (err) {
+      showBanner('interview-banner', err.message);
+      setBusy(false);
+    }
+  });
+</script>
+{% endblock %}

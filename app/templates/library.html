@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Library — Expert Echo{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Knowledge Library</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      Search approved and revoked expert knowledge records. Only approved, non-private records are exposed to AI agents via MCP.
+    </p>
+  </div>
+
+  <div id="library-banner" class="hidden"></div>
+
+  <!-- Search & Area Filter -->
+  <form method="get" action="/library" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row gap-3">
+    <input
+      type="text"
+      name="q"
+      value="{{ q }}"
+      placeholder="Search equipment, symptoms, decisions, tags (FTS5)..."
+      class="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
+    />
+    <select
+      name="area"
+      class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
+    >
+      <option value="">All Areas</option>
+      {% for a in areas %}
+      <option value="{{ a }}" {{ 'selected' if selected_area == a else '' }}>{{ a }}</option>
+      {% endfor %}
+    </select>
+    <button
+      type="submit"
+      class="px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition"
+    >
+      Search
+    </button>
+    {% if q or selected_area %}
+    <a
+      href="/library"
+      class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium text-center transition"
+    >
+      Clear
+    </a>
+    {% endif %}
+  </form>
+
+  {% if records %}
+  <div class="space-y-4">
+    {% for rec in records %}
+    <article id="library-card-{{ rec.id }}" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg font-semibold text-slate-900">{{ rec.equipment_or_process }}</h2>
+            {% if rec.status == 'approved' %}
+            <span id="status-badge-{{ rec.id }}" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
+              approved
+            </span>
+            {% elif rec.status == 'revoked' %}
+            <span id="status-badge-{{ rec.id }}" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 border border-red-200">
+              revoked
+            </span>
+            {% endif %}
+
+            {% if rec.access == 'private' %}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+              private
+            </span>
+            {% else %}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+              {{ rec.access }}
+            </span>
+            {% endif %}
+
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-[#0d9488] border border-teal-200">
+              {{ rec.classification }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            Area: <strong class="text-slate-700">{{ rec.area }}</strong> &bull; Record #{{ rec.id }}
+          </p>
+        </div>
+
+        <div id="action-cell-{{ rec.id }}" class="shrink-0">
+          {% if rec.status == 'approved' %}
+          <button
+            type="button"
+            onclick="revokeRecord({{ rec.id }})"
+            class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-sm transition"
+          >
+            Revoke
+          </button>
+          {% elif rec.status == 'revoked' %}
+          <button
+            type="button"
+            onclick="restoreRecord({{ rec.id }})"
+            class="px-4 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition"
+          >
+            Restore
+          </button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+          <div class="text-xs font-semibold uppercase text-slate-500 mb-1">Situation &amp; Symptoms</div>
+          <p class="text-slate-700"><strong>Situation:</strong> {{ rec.situation }}</p>
+          <p class="text-slate-700 mt-1"><strong>Symptoms:</strong> {{ rec.symptoms }}</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+          <div class="text-xs font-semibold uppercase text-slate-500 mb-1">Expert Observations &amp; Decisions</div>
+          <p class="text-slate-700"><strong>Observations:</strong> {{ rec.expert_observations }}</p>
+          <p class="text-slate-700 mt-1"><strong>Decisions:</strong> {{ rec.decisions }}</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+          <div class="text-xs font-semibold uppercase text-slate-500 mb-1">Troubleshooting</div>
+          <p class="text-slate-700">{{ rec.troubleshooting }}</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+          <div class="text-xs font-semibold uppercase text-slate-500 mb-1">Lessons Learned</div>
+          <p class="text-slate-700">{{ rec.lessons_learned }}</p>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div>
+          Attribution: <strong class="text-slate-800">{{ rec.expert_name }}</strong>, {{ rec.expert_role }} ({{ rec.expert_years_experience }} yrs, {{ rec.expert_organization }})
+        </div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <span>Recorded: {{ rec.recorded_at }}</span>
+          {% if rec.approved_at %}<span>Approved: {{ rec.approved_at }}</span>{% endif %}
+          {% if rec.revoked_at %}<span class="text-red-700 font-medium">Revoked: {{ rec.revoked_at }}</span>{% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center text-sm text-slate-500">
+    No matching approved or revoked records found.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function revokeRecord(recordId) {
+    hideBanner('library-banner');
+    const confirmed = window.confirm(
+      `Revoke record #${recordId}? AI agents will immediately stop receiving this knowledge via MCP.`
+    );
+    if (!confirmed) return;
+
+    try {
+      await apiFetch(`/api/records/${recordId}/revoke`, { method: 'POST' });
+      window.location.reload();
+    } catch (err) {
+      showBanner('library-banner', err.message);
+    }
+  }
+
+  async function restoreRecord(recordId) {
+    hideBanner('library-banner');
+    try {
+      await apiFetch(`/api/records/${recordId}/restore`, { method: 'POST' });
+      window.location.reload();
+    } catch (err) {
+      showBanner('library-banner', err.message);
+    }
+  }
+</script>
+{% endblock %}

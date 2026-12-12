@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Review Drafts — Expert Echo{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Draft Review Queue</h1>
+      <p class="text-sm text-slate-600 mt-1">
+        Verify, edit, set access level, and approve or reject knowledge extracted from expert interviews.
+      </p>
+    </div>
+    <a href="/interview" class="inline-flex items-center px-4 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition">
+      + New Interview
+    </a>
+  </div>
+
+  <div id="review-banner" class="hidden"></div>
+
+  {% if drafts %}
+  <div id="drafts-list" class="space-y-6">
+    {% for rec in drafts %}
+    <div id="draft-card-{{ rec.id }}" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Record #{{ rec.id }}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+              draft
+            </span>
+            <span id="access-badge-{{ rec.id }}" class="px-2.5 py-0.5 rounded-full text-xs font-medium {{ 'bg-amber-100 text-amber-800 border border-amber-200' if rec.access == 'private' else 'bg-slate-100 text-slate-700 border border-slate-200' }}">
+              {{ rec.access }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            Contributor: <strong class="text-slate-700">{{ rec.expert_name }}</strong> ({{ rec.expert_role }}, {{ rec.expert_years_experience }} yrs) &bull; Recorded {{ rec.recorded_at }}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="saveDraft({{ rec.id }})"
+            class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium transition"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onclick="approveDraft({{ rec.id }})"
+            class="px-4 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition"
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            onclick="rejectDraft({{ rec.id }})"
+            class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition"
+          >
+            Reject
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Area</label>
+          <input data-field="area" type="text" value="{{ rec.area }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Equipment or Process</label>
+          <input data-field="equipment_or_process" type="text" value="{{ rec.equipment_or_process }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Classification</label>
+          <select data-field="classification" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            {% for opt in ['personal_experience', 'official_procedure', 'verified'] %}
+            <option value="{{ opt }}" {{ 'selected' if rec.classification == opt else '' }}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Access Level</label>
+          <select data-field="access" onchange="updateAccessBadge({{ rec.id }}, this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+            {% for opt in ['private', 'team', 'organization'] %}
+            <option value="{{ opt }}" {{ 'selected' if rec.access == opt else '' }}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Situation</label>
+          <textarea data-field="situation" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ rec.situation }}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Symptoms</label>
+          <textarea data-field="symptoms" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ rec.symptoms }}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Expert Observations</label>
+          <textarea data-field="expert_observations" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ rec.expert_observations }}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Decisions</label>
+          <textarea data-field="decisions" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ rec.decisions }}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Troubleshooting</label>
+          <textarea data-field="troubleshooting" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ rec.troubleshooting }}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Lessons Learned</label>
+          <textarea data-field="lessons_learned" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ rec.lessons_learned }}</textarea>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Scenario Tags (comma-separated)</label>
+        <input data-field="scenario_tags" type="text" value="{{ rec.scenario_tags }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center">
+    <h2 class="text-lg font-semibold text-slate-800">No drafts awaiting review</h2>
+    <p class="text-sm text-slate-500 mt-1">All extracted knowledge records have been reviewed.</p>
+    <a href="/interview" class="mt-4 inline-flex items-center px-4 py-2 rounded-xl bg-[#0d9488] text-white text-sm font-semibold">
+      Start a New Interview
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function collectCardPayload(recordId) {
+    const card = document.getElementById(`draft-card-${recordId}`);
+    const payload = {};
+    card.querySelectorAll('[data-field]').forEach((el) => {
+      payload[el.dataset.field] = el.value;
+    });
+    return payload;
+  }
+
+  function updateAccessBadge(recordId, value) {
+    const badge = document.getElementById(`access-badge-${recordId}`);
+    if (!badge) return;
+    badge.textContent = value;
+    badge.className = value === 'private'
+      ? 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200'
+      : 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200';
+  }
+
+  async function saveDraft(recordId) {
+    hideBanner('review-banner');
+    try {
+      const payload = collectCardPayload(recordId);
+      await apiFetch(`/api/records/${recordId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      showBanner('review-banner', `Saved edits to draft record #${recordId}.`, 'success');
+    } catch (err) {
+      showBanner('review-banner', err.message);
+    }
+  }
+
+  async function approveDraft(recordId) {
+    hideBanner('review-banner');
+    try {
+      const payload = collectCardPayload(recordId);
+      await apiFetch(`/api/records/${recordId}/approve`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      document.getElementById(`draft-card-${recordId}`)?.remove();
+      showBanner('review-banner', `Approved record #${recordId}. It is now available in the Knowledge Library.`, 'success');
+    } catch (err) {
+      showBanner('review-banner', err.message);
+    }
+  }
+
+  async function rejectDraft(recordId) {
+    hideBanner('review-banner');
+    try {
+      await apiFetch(`/api/records/${recordId}/reject`, {
+        method: 'POST',
+      });
+      document.getElementById(`draft-card-${recordId}`)?.remove();
+      showBanner('review-banner', `Rejected draft record #${recordId}.`, 'success');
+    } catch (err) {
+      showBanner('review-banner', err.message);
+    }
+  }
+</script>
+{% endblock %}

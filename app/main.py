@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for Expert Echo with FastMCP mounted at /mcp (streamable HTTP)."""
+"""FastAPI entrypoint for Expert Echo with web UI, REST API, and FastMCP at /mcp."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from app.db import get_db, init_db
 from app.mcp_server import mcp
+from app.routes import router as web_router
 
 load_dotenv()
 
@@ -43,17 +44,7 @@ def health_check() -> dict[str, object]:
     return {"status": "ok", "approved_records": approved_count}
 
 
-@app.get("/")
-def root() -> dict[str, str]:
-    """Placeholder root endpoint until the web UI is built."""
-    return {
-        "app": "Expert Echo",
-        "status": "backend initialized",
-        "mcp_endpoint": "/mcp",
-        "docs": "/docs",
-    }
-
-
+app.include_router(web_router)
 app.mount("/mcp", mcp_app)
 
 

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Gaps — Expert Echo{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Knowledge Gap Detection</h1>
+      <p class="text-sm text-slate-600 mt-1">
+        Scenario coverage computed strictly from approved, non-private records.
+      </p>
+    </div>
+
+    <form method="get" action="/gaps" class="flex items-center gap-2">
+      <label for="gaps-area-select" class="text-sm font-medium text-slate-700">Area:</label>
+      <select
+        id="gaps-area-select"
+        name="area"
+        onchange="this.form.submit()"
+        class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
+      >
+        {% for a in areas %}
+        <option value="{{ a }}" {{ 'selected' if selected_area == a else '' }}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div id="gaps-banner" class="hidden"></div>
+
+  <!-- Summary Bar -->
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+    <div class="text-sm text-slate-700">
+      Operational Area: <strong class="text-slate-900">{{ gap_report.area }}</strong>
+      ({{ gap_report.summary.approved_non_private_records }} approved non-private records)
+    </div>
+    <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+      <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+        Covered: {{ gap_report.summary.covered }}
+      </span>
+      <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+        Thin: {{ gap_report.summary.thin }}
+      </span>
+      <span class="px-3 py-1 rounded-full bg-red-100 text-red-800 border border-red-200">
+        Missing: {{ gap_report.summary.missing }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Scenario Cards Grid -->
+  {% if gap_report.scenarios %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for sc in gap_report.scenarios %}
+      {% if sc.coverage_status == 'covered' %}
+        {% set card_style = 'bg-emerald-50/70 border-emerald-200' %}
+        {% set badge_style = 'bg-emerald-100 text-emerald-800 border-emerald-300' %}
+      {% elif sc.coverage_status == 'thin' %}
+        {% set card_style = 'bg-amber-50/70 border-amber-200' %}
+        {% set badge_style = 'bg-amber-100 text-amber-800 border-amber-300' %}
+      {% else %}
+        {% set card_style = 'bg-red-50/70 border-red-200' %}
+        {% set badge_style = 'bg-red-100 text-red-800 border-red-300' %}
+      {% endif %}
+
+    <div class="rounded-2xl shadow-sm border p-5 flex flex-col justify-between gap-4 {{ card_style }}">
+      <div class="space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900">{{ sc.name }}</h2>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0 {{ badge_style }}">
+            {{ sc.coverage_status }} ({{ sc.matching_record_count }})
+          </span>
+        </div>
+        <p class="text-sm text-slate-700 leading-relaxed">{{ sc.description }}</p>
+
+        {% if sc.matching_records %}
+        <div class="text-xs text-slate-600 pt-1">
+          Covered by:
+          {% for mr in sc.matching_records %}
+          <span class="inline-block mr-1.5 font-medium text-slate-800">#{{ mr.record_id }} ({{ mr.contributor.name }})</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="space-y-3 pt-2 border-t border-slate-200/70">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="suggest-btn-{{ sc.id }}"
+            data-scenario="{{ sc.name }}"
+            onclick="suggestQuestions({{ sc.id }}, this.dataset.scenario)"
+            class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold shadow-sm transition inline-flex items-center gap-1.5"
+          >
+            Suggest interview questions
+          </button>
+
+          <a
+            href="/interview?area={{ selected_area | urlencode }}&scenario={{ sc.name | urlencode }}"
+            class="px-3.5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-semibold shadow-sm transition"
+          >
+            Start interview on this gap
+          </a>
+        </div>
+
+        <div id="spinner-{{ sc.id }}" class="hidden flex items-center gap-2 text-xs text-teal-800 bg-white/80 rounded-lg px-3 py-2 border border-teal-200">
+          <svg class="animate-spin h-3.5 w-3.5 text-[#0d9488]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <span>Gemini is suggesting questions...</span>
+        </div>
+
+        <div id="questions-{{ sc.id }}" class="hidden bg-white rounded-xl border border-slate-200 p-3 space-y-2 text-xs"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center text-sm text-slate-500">
+    No checklist scenarios defined for {{ selected_area }}.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SELECTED_AREA = {{ selected_area | tojson }};
+
+  async function suggestQuestions(scenarioId, scenarioName) {
+    hideBanner('gaps-banner');
+    const btn = document.getElementById(`suggest-btn-${scenarioId}`);
+    const spinner = document.getElementById(`spinner-${scenarioId}`);
+    const container = document.getElementById(`questions-${scenarioId}`);
+
+    btn.disabled = true;
+    spinner.classList.remove('hidden');
+    container.classList.add('hidden');
+    container.innerHTML = '';
+
+    try {
+      const data = await apiFetch('/api/gaps/suggest-questions', {
+        method: 'POST',
+        body: JSON.stringify({ area: SELECTED_AREA, scenario: scenarioName }),
+      });
+
+      if (!data.questions || data.questions.length === 0) {
+        container.innerHTML = '<p class="text-slate-500">No questions returned for this scenario.</p>';
+      } else {
+        container.innerHTML = data.questions.map((q, idx) => `
+          <div class="pb-2 last:pb-0 border-b last:border-b-0 border-slate-100">
+            <div class="font-semibold text-slate-800">${idx + 1}. ${escapeHtml(q.question)}</div>
+            <div class="text-[11px] text-[#0d9488] mt-0.5">Focus: ${escapeHtml(q.focus_area)}</div>
+          </div>
+        `).join('');
+      }
+      container.classList.remove('hidden');
+    } catch (err) {
+      showBanner('gaps-banner', err.message);
+    } finally {
+      spinner.classList.add('hidden');
+      btn.disabled = false;
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Audit Log — Expert Echo{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Audit Log</h1>
+      <p class="text-sm text-slate-600 mt-1">
+        Complete, chronological trace of expert edits/approvals/revocations and MCP AI agent queries.
+      </p>
+    </div>
+
+    <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 shadow-sm">
+      {% set filters = [('all', 'All'), ('agent', 'Agent access'), ('expert', 'Expert actions')] %}
+      {% for key, label in filters %}
+      <a
+        href="/audit?filter={{ key }}"
+        class="px-3.5 py-1.5 rounded-lg text-sm font-medium transition {{ 'bg-[#0d9488] text-white' if active_filter == key else 'text-slate-600 hover:text-slate-900' }}"
+      >
+        {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Timestamp</th>
+            <th class="px-4 py-3">Actor</th>
+            <th class="px-4 py-3">Action / Query</th>
+            <th class="px-4 py-3">Record ID Returned / Target</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% if entries %}
+            {% for entry in entries %}
+            {% set is_agent = entry.actor == 'agent' %}
+            <tr class="{{ 'bg-teal-50/80 hover:bg-teal-100/70' if is_agent else 'bg-white hover:bg-slate-50' }} transition">
+              <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600 font-mono">
+                {{ entry.timestamp }}
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                {% if is_agent %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#0d9488] text-white">
+                  agent
+                </span>
+                {% else %}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800 border border-slate-200">
+                  {{ entry.actor }}
+                </span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3 text-slate-800">
+                <span class="font-medium">{{ entry.action }}</span>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-600">
+                {% if entry.record_id is not none %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white border border-slate-200 font-mono font-semibold text-slate-800">
+                  #{{ entry.record_id }}
+                </span>
+                  {% if entry.record_equipment %}
+                  <span class="ml-1.5 text-slate-600">{{ entry.record_equipment }}</span>
+                  {% endif %}
+                {% else %}
+                <span class="text-slate-400">&mdash;</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="4" class="px-4 py-10 text-center text-slate-500">
+                No audit log entries match this filter.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
