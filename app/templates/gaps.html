@@ -1,24 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Knowledge Gaps — Expert Echo{% endblock %}
+{% block title %}Knowledge gaps — Expert Echo{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+{% set s = gap_report.summary %}
+{% set total = (s.covered or 0) + (s.thin or 0) + (s.missing or 0) %}
+<div class="space-y-8">
+  <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-5">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Knowledge Gap Detection</h1>
-      <p class="text-sm text-slate-600 mt-1">
-        Scenario coverage computed strictly from approved, non-private records.
+      <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#D98E04]">Step 4 · Find gaps</p>
+      <h1 class="font-serif text-4xl font-semibold tracking-tight mt-1">Where knowledge is still missing</h1>
+      <p class="text-[#6B6459] mt-2 max-w-2xl">
+        We compare the approved knowledge against the situations this area must be ready for, so you can interview the right people before their experience walks out the door.
       </p>
     </div>
-
-    <form method="get" action="/gaps" class="flex items-center gap-2">
-      <label for="gaps-area-select" class="text-sm font-medium text-slate-700">Area:</label>
-      <select
-        id="gaps-area-select"
-        name="area"
-        onchange="this.form.submit()"
-        class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
-      >
+    <form method="get" action="/gaps" class="shrink-0">
+      <label for="gaps-area-select" class="block text-xs font-semibold uppercase tracking-[0.08em] text-[#6B6459] mb-1.5">Area</label>
+      <select id="gaps-area-select" name="area" onchange="this.form.submit()"
+        class="rounded-xl border border-[#E8E1D6] bg-white px-4 py-2.5 text-sm shadow-soft focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/40">
         {% for a in areas %}
         <option value="{{ a }}" {{ 'selected' if selected_area == a else '' }}>{{ a }}</option>
         {% endfor %}
@@ -28,96 +26,85 @@
 
   <div id="gaps-banner" class="hidden"></div>
 
-  <!-- Summary Bar -->
-  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
-    <div class="text-sm text-slate-700">
-      Operational Area: <strong class="text-slate-900">{{ gap_report.area }}</strong>
-      ({{ gap_report.summary.approved_non_private_records }} approved non-private records)
+  <!-- Coverage summary -->
+  <section class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-4">
+      <div>
+        <div class="text-sm text-[#6B6459]">{{ gap_report.area }}</div>
+        <div class="font-serif text-3xl font-semibold">
+          {{ s.covered + s.thin }} <span class="text-[#6B6459] text-xl font-normal">of {{ total }} scenarios have expert knowledge</span>
+        </div>
+      </div>
+      <div class="text-sm text-[#6B6459]">{{ s.approved_non_private_records }} shared records</div>
     </div>
-    <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
-      <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-        Covered: {{ gap_report.summary.covered }}
-      </span>
-      <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
-        Thin: {{ gap_report.summary.thin }}
-      </span>
-      <span class="px-3 py-1 rounded-full bg-red-100 text-red-800 border border-red-200">
-        Missing: {{ gap_report.summary.missing }}
-      </span>
+    {% if total %}
+    <div class="flex h-3 w-full rounded-full overflow-hidden bg-[#F1EDE6]">
+      <div class="bg-[#1F4D3A]" style="width: {{ (s.covered / total * 100)|round(2) }}%"></div>
+      <div class="bg-[#D98E04]" style="width: {{ (s.thin / total * 100)|round(2) }}%"></div>
+      <div class="bg-[#9B2C1F]/80" style="width: {{ (s.missing / total * 100)|round(2) }}%"></div>
     </div>
-  </div>
+    {% endif %}
+    <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#1F4D3A]"></span><strong>{{ s.covered }}</strong> covered <span class="text-[#6B6459]">(2+ records)</span></span>
+      <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#D98E04]"></span><strong>{{ s.thin }}</strong> thin <span class="text-[#6B6459]">(1 record)</span></span>
+      <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#9B2C1F]/80"></span><strong>{{ s.missing }}</strong> missing</span>
+    </div>
+  </section>
 
-  <!-- Scenario Cards Grid -->
   {% if gap_report.scenarios %}
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-    {% for sc in gap_report.scenarios %}
+    {% for sc in gap_report.scenarios|sort(attribute='name')|list|sort(attribute='matching_record_count') %}
       {% if sc.coverage_status == 'covered' %}
-        {% set card_style = 'bg-emerald-50/70 border-emerald-200' %}
-        {% set badge_style = 'bg-emerald-100 text-emerald-800 border-emerald-300' %}
+        {% set border = 'border-l-[#1F4D3A]' %}{% set pill = 'bg-[#E3EFE7] text-[#1F4D3A]' %}{% set label = 'Covered' %}
       {% elif sc.coverage_status == 'thin' %}
-        {% set card_style = 'bg-amber-50/70 border-amber-200' %}
-        {% set badge_style = 'bg-amber-100 text-amber-800 border-amber-300' %}
+        {% set border = 'border-l-[#D98E04]' %}{% set pill = 'bg-[#FBF0D9] text-[#8A5A00]' %}{% set label = 'Thin' %}
       {% else %}
-        {% set card_style = 'bg-red-50/70 border-red-200' %}
-        {% set badge_style = 'bg-red-100 text-red-800 border-red-300' %}
+        {% set border = 'border-l-[#9B2C1F]' %}{% set pill = 'bg-[#F8E4E1] text-[#9B2C1F]' %}{% set label = 'Missing' %}
       {% endif %}
-
-    <div class="rounded-2xl shadow-sm border p-5 flex flex-col justify-between gap-4 {{ card_style }}">
-      <div class="space-y-2.5">
-        <div class="flex items-start justify-between gap-2">
-          <h2 class="text-base font-bold text-slate-900">{{ sc.name }}</h2>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0 {{ badge_style }}">
-            {{ sc.coverage_status }} ({{ sc.matching_record_count }})
-          </span>
+    <div class="fade-in-card bg-white rounded-2xl border border-[#E8E1D6] border-l-4 {{ border }} shadow-soft p-5 flex flex-col gap-4">
+      <div class="space-y-2">
+        <div class="flex items-start justify-between gap-3">
+          <h2 class="font-serif text-xl font-semibold leading-snug">{{ sc.name }}</h2>
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 {{ pill }}">{{ label }}</span>
         </div>
-        <p class="text-sm text-slate-700 leading-relaxed">{{ sc.description }}</p>
-
-        {% if sc.matching_records %}
-        <div class="text-xs text-slate-600 pt-1">
-          Covered by:
-          {% for mr in sc.matching_records %}
-          <span class="inline-block mr-1.5 font-medium text-slate-800">#{{ mr.record_id }} ({{ mr.contributor.name }})</span>
-          {% endfor %}
+        <p class="text-sm text-[#6B6459] leading-relaxed">{{ sc.description }}</p>
+        <div class="text-xs text-[#6B6459]">
+          {% if sc.matching_records %}
+            {{ sc.matching_record_count }} record{{ 's' if sc.matching_record_count != 1 else '' }} from
+            {% set names = sc.matching_records|map(attribute='contributor')|map(attribute='name')|unique|list %}
+            <span class="font-medium text-[#1F2421]">{{ names|join(', ') }}</span>
+          {% else %}
+            <span class="font-medium text-[#9B2C1F]">No one has shared experience of this yet.</span>
+          {% endif %}
         </div>
-        {% endif %}
       </div>
 
-      <div class="space-y-3 pt-2 border-t border-slate-200/70">
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            id="suggest-btn-{{ sc.id }}"
-            data-scenario="{{ sc.name }}"
-            onclick="suggestQuestions({{ sc.id }}, this.dataset.scenario)"
-            class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold shadow-sm transition inline-flex items-center gap-1.5"
-          >
-            Suggest interview questions
+      <div class="mt-auto space-y-3">
+        <div id="spinner-{{ sc.id }}" class="hidden items-center gap-2 text-sm text-[#1F4D3A]">
+          <span class="flex gap-1"><span class="typing-dot w-1.5 h-1.5 rounded-full bg-[#1F4D3A]"></span><span class="typing-dot w-1.5 h-1.5 rounded-full bg-[#1F4D3A]"></span><span class="typing-dot w-1.5 h-1.5 rounded-full bg-[#1F4D3A]"></span></span>
+          Drafting questions…
+        </div>
+        <ol id="questions-{{ sc.id }}" class="hidden space-y-2.5 rounded-xl bg-[#FAF7F2] border border-[#E8E1D6] p-4 text-sm"></ol>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" id="suggest-btn-{{ sc.id }}" data-scenario="{{ sc.name }}" onclick="suggestQuestions({{ sc.id }}, this.dataset.scenario)"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E8E1D6] bg-white hover:border-[#1F4D3A]/40 text-sm font-semibold text-[#1F2421] transition disabled:opacity-50">
+            <svg class="w-4 h-4 text-[#D98E04]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>
+            Suggest questions
           </button>
-
-          <a
-            href="/interview?area={{ selected_area | urlencode }}&scenario={{ sc.name | urlencode }}"
-            class="px-3.5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-semibold shadow-sm transition"
-          >
-            Start interview on this gap
+          <a href="/interview?area={{ selected_area | urlencode }}&scenario={{ sc.name | urlencode }}"
+            class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-sm font-semibold transition {{ 'bg-[#1F4D3A] hover:bg-[#173B2C] text-[#FAF7F2]' if sc.coverage_status != 'covered' else 'text-[#1F4D3A] hover:bg-[#E3EFE7]' }}">
+            Interview an expert
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
         </div>
-
-        <div id="spinner-{{ sc.id }}" class="hidden flex items-center gap-2 text-xs text-teal-800 bg-white/80 rounded-lg px-3 py-2 border border-teal-200">
-          <svg class="animate-spin h-3.5 w-3.5 text-[#0d9488]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-          </svg>
-          <span>Gemini is suggesting questions...</span>
-        </div>
-
-        <div id="questions-{{ sc.id }}" class="hidden bg-white rounded-xl border border-slate-200 p-3 space-y-2 text-xs"></div>
       </div>
     </div>
     {% endfor %}
   </div>
   {% else %}
-  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center text-sm text-slate-500">
-    No checklist scenarios defined for {{ selected_area }}.
+  <div class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft px-8 py-14 text-center">
+    <h2 class="font-serif text-2xl font-semibold">No scenarios defined</h2>
+    <p class="text-[#6B6459] mt-1">There is no checklist of scenarios for {{ selected_area }} yet.</p>
   </div>
   {% endif %}
 </div>
@@ -135,6 +122,7 @@
 
     btn.disabled = true;
     spinner.classList.remove('hidden');
+    spinner.classList.add('flex');
     container.classList.add('hidden');
     container.innerHTML = '';
 
@@ -143,22 +131,24 @@
         method: 'POST',
         body: JSON.stringify({ area: SELECTED_AREA, scenario: scenarioName }),
       });
-
       if (!data.questions || data.questions.length === 0) {
-        container.innerHTML = '<p class="text-slate-500">No questions returned for this scenario.</p>';
+        container.innerHTML = '<li class="text-[#6B6459]">No questions came back for this scenario. Try again.</li>';
       } else {
         container.innerHTML = data.questions.map((q, idx) => `
-          <div class="pb-2 last:pb-0 border-b last:border-b-0 border-slate-100">
-            <div class="font-semibold text-slate-800">${idx + 1}. ${escapeHtml(q.question)}</div>
-            <div class="text-[11px] text-[#0d9488] mt-0.5">Focus: ${escapeHtml(q.focus_area)}</div>
-          </div>
-        `).join('');
+          <li class="flex gap-3">
+            <span class="shrink-0 w-6 h-6 rounded-full bg-[#1F4D3A] text-[#FAF7F2] text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+            <div>
+              <div class="text-[#1F2421] leading-snug">${escapeHtml(q.question)}</div>
+              ${q.focus_area ? `<div class="text-xs text-[#8A5A00] mt-1 font-medium">${escapeHtml(q.focus_area)}</div>` : ''}
+            </div>
+          </li>`).join('');
       }
       container.classList.remove('hidden');
     } catch (err) {
       showBanner('gaps-banner', err.message);
     } finally {
       spinner.classList.add('hidden');
+      spinner.classList.remove('flex');
       btn.disabled = false;
     }
   }

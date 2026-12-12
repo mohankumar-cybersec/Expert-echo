@@ -2,144 +2,290 @@
 {% block title %}Dashboard — Expert Echo{% endblock %}
 
 {% block content %}
-<div class="space-y-8">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold text-slate-900">Knowledge Dashboard</h1>
-      <p class="text-sm text-slate-600 mt-1">
-        Overview of captured expert knowledge, review queue, scenario coverage, and AI agent access.
+<div class="space-y-12">
+  <!-- Hero Section -->
+  <section class="fade-in-card bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-8 sm:p-10">
+    <div class="max-w-3xl space-y-5">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FBF0D9] text-[#8A5A00] text-xs font-semibold tracking-wide">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+        <span>Human-Approved Knowledge Archive</span>
+      </div>
+
+      <h1 class="font-serif font-semibold text-3xl sm:text-5xl text-[#1F2421] leading-[1.12] tracking-tight">
+        Decades of expertise, preserved with consent.
+      </h1>
+
+      <p class="text-base sm:text-lg text-[#6B6459] leading-relaxed">
+        Capture tacit field know-how through guided AI interviews, review and approve every word before it is shared, and serve attributed answers to AI agents over MCP.
       </p>
+
+      <div class="pt-2 flex flex-wrap items-center gap-3">
+        <a
+          href="/interview"
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#1F4D3A] hover:bg-[#173B2C] text-white text-sm font-semibold shadow-sm transition focus:outline-none focus:ring-2 focus:ring-[#1F4D3A] focus:ring-offset-2 focus:ring-offset-white"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+          <span>Start an expert interview</span>
+        </a>
+
+        <a
+          href="/gaps"
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white border border-[#E8E1D6] hover:border-[#1F4D3A] text-[#1F2421] text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]"
+        >
+          <svg class="w-4 h-4 text-[#D98E04]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span>See knowledge gaps</span>
+        </a>
+      </div>
     </div>
-    <a
-      href="/interview"
-      class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition"
-    >
-      + Start Expert Interview
-    </a>
-  </div>
+  </section>
 
-  <!-- Stat Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Experts</div>
-      <div class="mt-2 text-3xl font-bold text-slate-900">{{ stats.counts.experts }}</div>
-      <p class="mt-1 text-xs text-slate-500">Registered domain contributors</p>
+  <!-- 4-step How it Works Strip -->
+  <section class="fade-in-card" aria-label="How it works">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-[#E8E1D6] p-5 shadow-soft flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-xl bg-[#E3EFE7] text-[#1F4D3A] flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">1. Capture</div>
+          <p class="text-sm font-medium text-[#1F2421] mt-0.5">Scenario interviews draw out tacit field cues.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#E8E1D6] p-5 shadow-soft flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-xl bg-[#FBF0D9] text-[#8A5A00] flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">2. Expert review</div>
+          <p class="text-sm font-medium text-[#1F2421] mt-0.5">Experts edit drafts, set access, and approve.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#E8E1D6] p-5 shadow-soft flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-xl bg-[#E3EFE7] text-[#1F4D3A] flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">3. Shared with agents</div>
+          <p class="text-sm font-medium text-[#1F2421] mt-0.5">Only approved knowledge reaches MCP tools.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#E8E1D6] p-5 shadow-soft flex items-start gap-3.5">
+        <div class="w-9 h-9 rounded-xl bg-[#FBF0D9] text-[#8A5A00] flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+          </svg>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">4. Find gaps</div>
+          <p class="text-sm font-medium text-[#1F2421] mt-0.5">Spot uncovered risks before knowledge walks away.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Stat Cards -->
+  <section class="fade-in-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    <div class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">Experts</div>
+      <div class="mt-3 font-serif font-semibold text-4xl text-[#1F2421]">{{ stats.counts.experts }}</div>
+      <p class="mt-2 text-xs text-[#6B6459]">Named domain contributors</p>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Approved Records</div>
-      <div class="mt-2 text-3xl font-bold text-emerald-700">{{ stats.counts.approved_records }}</div>
-      <p class="mt-1 text-xs text-slate-500">Verified &amp; active in Library</p>
-    </div>
-
-    <a href="/review" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:border-[#0d9488] transition block">
-      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Drafts Awaiting Review</div>
-      <div class="mt-2 text-3xl font-bold text-slate-800">{{ stats.counts.drafts_awaiting_review }}</div>
-      <p class="mt-1 text-xs text-[#0d9488] font-medium">Open review queue &rarr;</p>
+    <a href="/library" class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6 hover:border-[#1F4D3A] transition block">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">Approved Records</div>
+      <div class="mt-3 font-serif font-semibold text-4xl text-[#1F4D3A]">{{ stats.counts.approved_records }}</div>
+      <p class="mt-2 text-xs text-[#6B6459]">Verified &amp; searchable in archive</p>
     </a>
 
-    <a href="/audit?filter=agent" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:border-[#0d9488] transition block">
-      <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Agent Queries</div>
-      <div class="mt-2 text-3xl font-bold text-[#0d9488]">{{ stats.counts.agent_queries }}</div>
-      <p class="mt-1 text-xs text-slate-500">MCP calls logged in audit trail</p>
+    <a href="/review" class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6 hover:border-[#D98E04] transition block">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">Drafts Awaiting Review</div>
+      <div class="mt-3 font-serif font-semibold text-4xl text-[#8A5A00]">{{ stats.counts.drafts_awaiting_review }}</div>
+      <p class="mt-2 text-xs font-medium text-[#1F4D3A]">Open review queue &rarr;</p>
     </a>
-  </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <!-- 5 Most Recent Approved Records -->
-    <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-semibold text-slate-900">Recent Approved Knowledge</h2>
-        <a href="/library" class="text-sm font-medium text-[#0d9488] hover:underline">View all &rarr;</a>
+    <a href="/audit?filter=agent" class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6 hover:border-[#1F4D3A] transition block">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">Agent Queries</div>
+      <div class="mt-3 font-serif font-semibold text-4xl text-[#1F4D3A]">{{ stats.counts.agent_queries }}</div>
+      <p class="mt-2 text-xs text-[#6B6459]">MCP calls audited &amp; attributed</p>
+    </a>
+  </section>
+
+  <!-- Recently Preserved Knowledge + Coverage Summary -->
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6 sm:p-7 fade-in-card">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="font-serif font-semibold text-2xl text-[#1F2421]">Recently preserved knowledge</h2>
+        <a href="/library" class="text-sm font-medium text-[#1F4D3A] hover:underline">Browse library &rarr;</a>
       </div>
 
       {% if stats.recent_approved %}
-      <div class="divide-y divide-slate-100">
+      <div class="space-y-4">
         {% for rec in stats.recent_approved %}
-        <div class="py-4 first:pt-0 last:pb-0">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">{{ rec.equipment_or_process }}</h3>
+        <div class="rounded-2xl border border-[#E8E1D6] bg-[#FAF7F2]/50 p-5 hover:bg-white transition">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <h3 class="font-semibold text-base text-[#1F2421]">{{ rec.equipment_or_process }}</h3>
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#E3EFE7] text-[#1F4D3A]">
                 approved
               </span>
               {% if rec.access == 'private' %}
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FBF0D9] text-[#8A5A00]">
                 private
               </span>
               {% else %}
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F1EDE6] text-[#6B6459]">
                 {{ rec.access }}
               </span>
               {% endif %}
             </div>
           </div>
-          <p class="text-sm text-slate-600 mt-1">{{ rec.lessons_learned }}</p>
-          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-            <span>Area: <strong class="text-slate-700">{{ rec.area }}</strong></span>
-            <span>Contributor: <strong class="text-slate-700">{{ rec.expert_name }}</strong> ({{ rec.expert_role }}, {{ rec.expert_years_experience }} yrs)</span>
-            <span>Approved: {{ rec.approved_at or rec.recorded_at }}</span>
+
+          <p class="text-sm text-[#6B6459] mt-2 leading-relaxed">{{ rec.lessons_learned }}</p>
+
+          <div class="mt-3 pt-3 border-t border-[#E8E1D6]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B6459]">
+            <div class="inline-flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-[#1F4D3A] text-white text-[10px] font-semibold inline-flex items-center justify-center">
+                {{ rec.expert_initials }}
+              </span>
+              <span>
+                <strong class="text-[#1F2421]">{{ rec.expert_name }}</strong> &middot; {{ rec.expert_role }} ({{ rec.expert_years_experience }} yrs)
+              </span>
+            </div>
+            <span>{{ rec.area }}</span>
           </div>
         </div>
         {% endfor %}
       </div>
       {% else %}
-      <p class="text-sm text-slate-500">No approved records yet. Start an interview to capture knowledge.</p>
+      <div class="rounded-2xl border border-dashed border-[#E8E1D6] p-8 text-center">
+        <svg class="w-8 h-8 mx-auto text-[#6B6459] mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+        </svg>
+        <p class="text-sm text-[#6B6459]">No approved records yet. Start an interview to preserve your team's first operational insight.</p>
+      </div>
       {% endif %}
     </div>
 
-    <!-- Mini Coverage Summary -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+    <!-- Coverage Summary -->
+    <div class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6 sm:p-7 flex flex-col justify-between fade-in-card">
       <div>
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-semibold text-slate-900">Coverage Summary</h2>
-          <a href="/gaps" class="text-sm font-medium text-[#0d9488] hover:underline">Explore gaps &rarr;</a>
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="font-serif font-semibold text-2xl text-[#1F2421]">Coverage</h2>
+          <a href="/gaps" class="text-sm font-medium text-[#1F4D3A] hover:underline">Gaps &rarr;</a>
         </div>
 
-        <div class="grid grid-cols-3 gap-3 text-center mb-6">
-          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-            <div class="text-2xl font-bold text-emerald-700">{{ stats.coverage_totals.covered }}</div>
-            <div class="text-xs font-medium text-emerald-800 mt-0.5">Covered</div>
+        <div class="grid grid-cols-3 gap-2.5 text-center mb-6">
+          <div class="rounded-xl bg-[#E3EFE7] p-3">
+            <div class="font-serif font-semibold text-2xl text-[#1F4D3A]">{{ stats.coverage_totals.covered }}</div>
+            <div class="text-xs font-medium text-[#1F4D3A] mt-0.5">Covered</div>
           </div>
-          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3">
-            <div class="text-2xl font-bold text-amber-700">{{ stats.coverage_totals.thin }}</div>
-            <div class="text-xs font-medium text-amber-800 mt-0.5">Thin</div>
+          <div class="rounded-xl bg-[#FBF0D9] p-3">
+            <div class="font-serif font-semibold text-2xl text-[#8A5A00]">{{ stats.coverage_totals.thin }}</div>
+            <div class="text-xs font-medium text-[#8A5A00] mt-0.5">Thin</div>
           </div>
-          <div class="rounded-xl bg-red-50 border border-red-200 p-3">
-            <div class="text-2xl font-bold text-red-700">{{ stats.coverage_totals.missing }}</div>
-            <div class="text-xs font-medium text-red-800 mt-0.5">Missing</div>
+          <div class="rounded-xl bg-[#F8E4E1] p-3">
+            <div class="font-serif font-semibold text-2xl text-[#9B2C1F]">{{ stats.coverage_totals.missing }}</div>
+            <div class="text-xs font-medium text-[#9B2C1F] mt-0.5">Missing</div>
           </div>
         </div>
 
         {% if stats.area_breakdowns %}
         <div class="space-y-3">
           {% for ab in stats.area_breakdowns %}
-          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <div class="flex items-center justify-between text-sm font-medium text-slate-800">
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E8E1D6] p-3.5">
+            <div class="flex items-center justify-between text-sm font-medium text-[#1F2421]">
               <span>{{ ab.area }}</span>
-              <span class="text-xs text-slate-500">{{ ab.total_scenarios }} scenarios</span>
+              <span class="text-xs text-[#6B6459]">{{ ab.total_scenarios }} scenarios</span>
             </div>
-            <div class="mt-2 h-2 w-full rounded-full bg-slate-200 overflow-hidden flex">
+            <div class="mt-2.5 h-2.5 w-full rounded-full bg-[#E8E1D6] overflow-hidden flex">
               {% set total = ab.total_scenarios or 1 %}
-              <div class="bg-emerald-500" style="width: {{ (ab.covered / total * 100) | round(1) }}%"></div>
-              <div class="bg-amber-400" style="width: {{ (ab.thin / total * 100) | round(1) }}%"></div>
-              <div class="bg-red-500" style="width: {{ (ab.missing / total * 100) | round(1) }}%"></div>
+              <div class="bg-[#1F4D3A]" style="width: {{ (ab.covered / total * 100) | round(1) }}%"></div>
+              <div class="bg-[#D98E04]" style="width: {{ (ab.thin / total * 100) | round(1) }}%"></div>
+              <div class="bg-[#9B2C1F]" style="width: {{ (ab.missing / total * 100) | round(1) }}%"></div>
             </div>
           </div>
           {% endfor %}
         </div>
         {% else %}
-        <p class="text-sm text-slate-500">No checklist scenarios defined yet.</p>
+        <p class="text-sm text-[#6B6459]">No checklist scenarios defined yet.</p>
         {% endif %}
       </div>
 
       <a
         href="/gaps"
-        class="mt-6 w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+        class="mt-6 w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-[#E8E1D6] hover:border-[#1F4D3A] text-sm font-semibold text-[#1F2421] transition"
       >
-        Detect Missing Knowledge
+        Explore Knowledge Gaps
       </a>
     </div>
-  </div>
+  </section>
+
+  <!-- Experts Row -->
+  <section class="space-y-5 fade-in-card">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-serif font-semibold text-2xl text-[#1F2421]">Contributing Experts</h2>
+        <p class="text-sm text-[#6B6459] mt-0.5">Named practitioners whose field judgment powers this archive.</p>
+      </div>
+      <a href="/interview" class="text-sm font-medium text-[#1F4D3A] hover:underline">+ Add or interview &rarr;</a>
+    </div>
+
+    {% if experts %}
+    {% set avatar_colors = ['bg-[#1F4D3A]', 'bg-[#8A5A00]', 'bg-[#355C4A]', 'bg-[#9B2C1F]'] %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {% for exp in experts %}
+      <div class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-5 flex flex-col justify-between gap-4 hover:border-[#1F4D3A]/40 transition">
+        <div class="flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-full {{ avatar_colors[loop.index0 % 4] }} text-white font-semibold text-sm flex items-center justify-center shrink-0">
+            {{ exp.initials }}
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-semibold text-[#1F2421] truncate">{{ exp.name }}</h3>
+            <p class="text-xs text-[#6B6459] mt-0.5">{{ exp.role }}</p>
+            <p class="text-[11px] text-[#6B6459] mt-0.5 truncate">{{ exp.organization }}</p>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-[#E8E1D6] flex items-center justify-between gap-2 text-xs">
+          <span class="px-2.5 py-0.5 rounded-full bg-[#FBF0D9] text-[#8A5A00] font-medium">
+            {{ exp.years_experience }} yrs exp
+          </span>
+          <span class="font-semibold text-[#1F4D3A]">
+            {{ exp.approved_count }} approved
+          </span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="bg-white rounded-2xl border border-dashed border-[#E8E1D6] p-8 text-center">
+      <p class="text-sm text-[#6B6459]">No experts registered yet. Add your first expert on the Interview page.</p>
+    </div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

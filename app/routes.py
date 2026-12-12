@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +37,79 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 router = APIRouter()
+
+
+def _initials(name: str) -> str:
+    parts = [p for p in str(name or "").strip().split() if p]
+    if not parts:
+        return "EX"
+    if len(parts) == 1:
+        return parts[0][:2].upper()
+    return (parts[0][0] + parts[-1][0]).upper()
+
+
+def _relative_time(iso_ts: str | None) -> str:
+    if not iso_ts:
+        return ""
+    try:
+        dt = datetime.fromisoformat(str(iso_ts).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = datetime.now(timezone.utc) - dt
+        secs = max(0, int(delta.total_seconds()))
+        if secs < 60:
+            return "just now"
+        mins = secs // 60
+        if mins < 60:
+            return f"{mins} min ago"
+        hours = mins // 60
+        if hours < 24:
+            return f"{hours} hr ago"
+        days = hours // 24
+        if days < 30:
+            return f"{days} day{'s' if days != 1 else ''} ago"
+        months = days // 30
+        return f"{months} mo ago"
+    except ValueError:
+        return str(iso_ts)
+
+
+def _classify_audit_entry(entry: dict[str, Any]) -> dict[str, Any]:
+    action = str(entry.get("action") or "")
+    actor = str(entry.get("actor") or "")
+    is_agent = actor == "agent"
+    tool_name = ""
+    tool_detail = action
+
+    if action.startswith("mcp:"):
+        rest = action[4:].strip()
+        parts = rest.split(None, 1)
+        tool_name = parts[0] if parts else ""
+        tool_detail = parts[1] if len(parts) > 1 else ""
+
+    if is_agent:
+        action_type = "agent"
+    elif "approve" in action:
+        action_type = "approve"
+    elif "revoke" in action:
+        action_type = "revoke"
+    elif "restore" in action:
+        action_type = "restore"
+    elif "retag" in action:
+        action_type = "retag"
+    elif "reject" in action:
+        action_type = "reject"
+    elif "extract" in action:
+        action_type = "extract"
+    else:
+        action_type = "edit"
+
+    entry["is_agent"] = is_agent
+    entry["action_type"] = action_type
+    entry["tool_name"] = tool_name
+    entry["tool_detail"] = tool_detail
+    entry["relative_time"] = _relative_time(entry.get("timestamp"))
+    return entry
 
 
 def _friendly_gemini_error(exc: Exception) -> HTTPException:
@@ -78,12 +153,31 @@ def _fetch_record_with_expert(conn: Any, record_id: int) -> dict[str, Any]:
 def dashboard_page(request: Request) -> HTMLResponse:
     with get_db() as conn:
         stats = get_dashboard_data(conn)
+        expert_rows = conn.execute(
+            """
+            SELECT
+                e.id, e.name, e.role, e.years_experience, e.organization,
+                COUNT(CASE WHEN kr.status = 'approved' THEN 1 END) AS approved_count
+            FROM experts e
+            LEFT JOIN knowledge_records kr ON kr.expert_id = e.id
+            GROUP BY e.id
+            ORDER BY approved_count DESC, e.name ASC
+            """
+        ).fetchall()
+        experts = []
+        for row in expert_rows:
+            exp = dict(row)
+            exp["initials"] = _initials(exp["name"])
+            experts.append(exp)
+        for rec in stats["recent_approved"]:
+            rec["expert_initials"] = _initials(rec.get("expert_name", ""))
     return templates.TemplateResponse(
         request=request,
         name="dashboard.html",
         context={
             "active_page": "dashboard",
             "stats": stats,
+            "experts": experts,
         },
     )
 
@@ -96,7 +190,7 @@ def interview_page(
 ) -> HTMLResponse:
     with get_db() as conn:
         experts = [
-            dict(r)
+            {**dict(r), "initials": _initials(r["name"])}
             for r in conn.execute(
                 "SELECT id, name, role, years_experience, organization FROM experts ORDER BY name ASC"
             ).fetchall()
@@ -162,6 +256,8 @@ def library_page(
     with get_db() as conn:
         areas = list_areas(conn)
         records = search_library_records(conn, query=q, area=area or None, limit=100)
+        for rec in records:
+            rec["expert_initials"] = _initials(rec.get("expert_name", ""))
     return templates.TemplateResponse(
         request=request,
         name="library.html",
@@ -227,14 +323,33 @@ def audit_page(
             LIMIT 250
             """
         ).fetchall()
-        entries = [dict(r) for r in rows]
+        entries = [_classify_audit_entry(dict(r)) for r in rows]
+
+    # Group consecutive agent rows from the same tool call into one timeline item.
+    grouped: list[dict[str, Any]] = []
+    for entry in entries:
+        prev = grouped[-1] if grouped else None
+        if (
+            entry["is_agent"]
+            and prev is not None
+            and prev["is_agent"]
+            and prev["action"] == entry["action"]
+            and str(prev.get("timestamp") or "")[:16] == str(entry.get("timestamp") or "")[:16]
+        ):
+            if entry.get("record_id") is not None:
+                prev["record_ids"].append(entry["record_id"])
+            continue
+        entry["record_ids"] = [entry["record_id"]] if entry.get("record_id") is not None else []
+        grouped.append(entry)
+    for g in grouped:
+        g["record_ids"] = sorted(set(g["record_ids"]))
 
     return templates.TemplateResponse(
         request=request,
         name="audit.html",
         context={
             "active_page": "audit",
-            "entries": entries,
+            "entries": grouped,
             "active_filter": normalized_filter,
         },
     )

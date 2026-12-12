@@ -2,138 +2,208 @@
 {% block title %}Interview — Expert Echo{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto space-y-6">
+<div class="space-y-6 fade-in-card">
   <div>
-    <h1 class="text-2xl font-bold text-slate-900">AI Knowledge-Capture Interview</h1>
-    <p class="text-sm text-slate-600 mt-1">
-      Select an expert and operational area. Gemini asks scenario-based questions with follow-ups to surface tacit know-how.
+    <h1 class="font-serif font-semibold text-3xl text-[#1F2421]">Guided Expert Interview</h1>
+    <p class="text-sm text-[#6B6459] mt-1">
+      Have a natural conversation about real operational incidents. Nothing is published until the expert reviews and approves the extracted records.
     </p>
   </div>
 
   <div id="interview-banner" class="hidden"></div>
 
-  <!-- Setup Card -->
-  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-      <div>
-        <label for="expert-select" class="block text-sm font-medium text-slate-700 mb-1.5">Expert</label>
-        <select
-          id="expert-select"
-          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
-        >
-          {% for exp in experts %}
-          <option value="{{ exp.id }}">
-            {{ exp.name }} — {{ exp.role }} ({{ exp.years_experience }} yrs, {{ exp.organization }})
-          </option>
-          {% endfor %}
-          <option value="__new__">+ New expert</option>
-        </select>
-      </div>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Expert Selector + Area + New Expert -->
+    <div class="lg:col-span-4 space-y-5">
+      <div class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-6 space-y-5">
+        <!-- Selected Expert Avatar Preview -->
+        <div class="flex items-center gap-3.5 pb-4 border-b border-[#E8E1D6]">
+          <div id="selected-expert-avatar" class="w-12 h-12 rounded-full bg-[#1F4D3A] text-white font-semibold text-sm flex items-center justify-center shrink-0">
+            {{ experts[0].initials if experts else 'EX' }}
+          </div>
+          <div class="min-w-0">
+            <div id="selected-expert-name" class="font-semibold text-[#1F2421] truncate">
+              {{ experts[0].name if experts else 'Select an expert' }}
+            </div>
+            <div id="selected-expert-meta" class="text-xs text-[#6B6459] truncate">
+              {% if experts %}
+              {{ experts[0].role }} &middot; {{ experts[0].years_experience }} yrs
+              {% else %}
+              Add a domain expert below
+              {% endif %}
+            </div>
+          </div>
+        </div>
 
-      <div>
-        <label for="area-input" class="block text-sm font-medium text-slate-700 mb-1.5">Operational Area</label>
-        <input
-          id="area-input"
-          type="text"
-          list="area-options"
-          value="{{ prefill_area }}"
-          placeholder="e.g. Water Treatment Plant"
-          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
-        />
-        <datalist id="area-options">
-          {% for a in areas %}
-          <option value="{{ a }}"></option>
-          {% endfor %}
-        </datalist>
-      </div>
-    </div>
+        <div>
+          <label for="expert-select" class="block text-xs font-semibold uppercase tracking-wider text-[#6B6459] mb-2">
+            Contributor
+          </label>
+          <select
+            id="expert-select"
+            class="w-full rounded-xl border border-[#E8E1D6] px-3.5 py-2.5 text-sm bg-white text-[#1F2421] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]"
+          >
+            {% for exp in experts %}
+            <option
+              value="{{ exp.id }}"
+              data-name="{{ exp.name }}"
+              data-role="{{ exp.role }}"
+              data-years="{{ exp.years_experience }}"
+              data-initials="{{ exp.initials }}"
+            >
+              {{ exp.name }} — {{ exp.role }} ({{ exp.years_experience }} yrs)
+            </option>
+            {% endfor %}
+            <option value="__new__">+ New expert</option>
+          </select>
+        </div>
 
-    {% if prefill_scenario %}
-    <div class="rounded-xl bg-teal-50 border border-teal-200 px-4 py-2.5 text-sm text-teal-900 flex items-center justify-between gap-2">
-      <span>Focused gap scenario: <strong id="scenario-focus-label">{{ prefill_scenario }}</strong></span>
-      <input type="hidden" id="scenario-input" value="{{ prefill_scenario }}" />
-    </div>
-    {% else %}
-    <input type="hidden" id="scenario-input" value="" />
-    {% endif %}
+        <div>
+          <label for="area-input" class="block text-xs font-semibold uppercase tracking-wider text-[#6B6459] mb-2">
+            Operational Area
+          </label>
+          <input
+            id="area-input"
+            type="text"
+            list="area-options"
+            value="{{ prefill_area }}"
+            placeholder="e.g. Water Treatment Plant"
+            class="w-full rounded-xl border border-[#E8E1D6] px-3.5 py-2.5 text-sm text-[#1F2421] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]"
+          />
+          <datalist id="area-options">
+            {% for a in areas %}
+            <option value="{{ a }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
 
-    <!-- Inline New Expert Form -->
-    <div id="new-expert-form" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-4">
-      <div class="text-sm font-semibold text-slate-800">Add New Expert</div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <input id="new-expert-name" type="text" placeholder="Full name" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
-        <input id="new-expert-role" type="text" placeholder="Role (e.g. Plant Operator)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
-        <input id="new-expert-years" type="number" min="0" placeholder="Years of experience" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
-        <input id="new-expert-org" type="text" placeholder="Organization" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          id="save-expert-btn"
-          type="button"
-          class="px-4 py-2 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-medium transition"
-        >
-          Save Expert
-        </button>
-        <button
-          id="cancel-expert-btn"
-          type="button"
-          class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-white transition"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
+        {% if prefill_scenario %}
+        <div class="rounded-xl bg-[#FBF0D9] border border-[#D98E04]/30 px-3.5 py-2.5 text-xs text-[#8A5A00]">
+          <span class="font-semibold uppercase tracking-wider block text-[10px]">Focused Gap</span>
+          <strong id="scenario-focus-label" class="text-sm">{{ prefill_scenario }}</strong>
+          <input type="hidden" id="scenario-input" value="{{ prefill_scenario }}" />
+        </div>
+        {% else %}
+        <input type="hidden" id="scenario-input" value="" />
+        {% endif %}
 
-    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-      <button
-        id="start-interview-btn"
-        type="button"
-        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition disabled:opacity-50"
-      >
-        Start Interview
-      </button>
-      <span id="interview-status-badge" class="hidden px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
-        Interview active
-      </span>
-    </div>
-  </div>
-
-  <!-- Chat Panel -->
-  <div id="chat-panel" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-    <div id="chat-messages" class="p-6 space-y-4 max-h-[28rem] overflow-y-auto bg-slate-50/70"></div>
-
-    <!-- Loading Spinner -->
-    <div id="gemini-spinner" class="hidden px-6 py-3 bg-teal-50 border-t border-teal-100 flex items-center gap-2.5 text-sm text-teal-800">
-      <svg class="animate-spin h-4 w-4 text-[#0d9488]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-      </svg>
-      <span id="spinner-text">Gemini is thinking...</span>
-    </div>
-
-    <div class="p-5 border-t border-slate-200 bg-white space-y-3">
-      <textarea
-        id="expert-answer"
-        rows="3"
-        placeholder="Describe what you observed, decisions made, exact checks, and lessons learned..."
-        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0d9488]"
-      ></textarea>
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <button
-          id="send-answer-btn"
-          type="button"
-          class="px-5 py-2.5 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white text-sm font-semibold transition disabled:opacity-50"
-        >
-          Send Answer
-        </button>
+        <!-- Inline New Expert Form -->
+        <div id="new-expert-form" class="hidden rounded-xl bg-[#FAF7F2] border border-[#E8E1D6] p-4 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#1F2421]">Add New Expert</div>
+          <input id="new-expert-name" type="text" placeholder="Full name" class="w-full rounded-xl border border-[#E8E1D6] px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]" />
+          <input id="new-expert-role" type="text" placeholder="Role (e.g. Plant Operator)" class="w-full rounded-xl border border-[#E8E1D6] px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="new-expert-years" type="number" min="0" placeholder="Years exp." class="w-full rounded-xl border border-[#E8E1D6] px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]" />
+            <input id="new-expert-org" type="text" placeholder="Organization" class="w-full rounded-xl border border-[#E8E1D6] px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]" />
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button
+              id="save-expert-btn"
+              type="button"
+              class="flex-1 px-3 py-2 rounded-xl bg-[#1F4D3A] hover:bg-[#173B2C] text-white text-xs font-semibold transition"
+            >
+              Save Expert
+            </button>
+            <button
+              id="cancel-expert-btn"
+              type="button"
+              class="px-3 py-2 rounded-xl border border-[#E8E1D6] bg-white text-[#6B6459] text-xs font-medium hover:text-[#1F2421] transition"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
 
         <button
-          id="finish-extract-btn"
+          id="start-interview-btn"
           type="button"
-          class="px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold shadow-sm transition disabled:opacity-50"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1F4D3A] hover:bg-[#173B2C] text-white text-sm font-semibold shadow-sm transition disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]"
         >
-          Finish &amp; Extract Knowledge
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span>Start Interview</span>
         </button>
+
+        <div id="interview-status-badge" class="hidden text-center px-3 py-1.5 rounded-full text-xs font-medium bg-[#E3EFE7] text-[#1F4D3A]">
+          Session active &mdash; ready for answers
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Warm Chat Interface -->
+    <div class="lg:col-span-8">
+      <!-- Empty Placeholder Before Starting -->
+      <div id="chat-empty-state" class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft p-10 text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-[#E3EFE7] text-[#1F4D3A] mx-auto flex items-center justify-center">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+        </div>
+        <h2 class="font-serif font-semibold text-xl text-[#1F2421]">Ready when you are</h2>
+        <p class="text-sm text-[#6B6459] max-w-md mx-auto">
+          Choose an expert and operational area on the left, then click Start Interview to begin a scenario-based conversation.
+        </p>
+      </div>
+
+      <!-- Active Chat Panel -->
+      <div id="chat-panel" class="hidden bg-white rounded-2xl border border-[#E8E1D6] shadow-soft overflow-hidden">
+        <div class="px-6 py-3.5 border-b border-[#E8E1D6] bg-[#FAF7F2]/60 flex items-center justify-between gap-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-[#6B6459]">Interview Transcript</span>
+          <span id="answers-progress" class="text-xs font-semibold px-3 py-1 rounded-full bg-[#F1EDE6] text-[#6B6459]">
+            Questions answered: 0
+          </span>
+        </div>
+
+        <div id="chat-messages" class="p-6 space-y-4 max-h-[28rem] overflow-y-auto bg-[#FAF7F2]/50"></div>
+
+        <!-- Typing Indicator while Gemini is thinking -->
+        <div id="gemini-spinner" class="hidden px-6 py-3.5 bg-[#FAF7F2] border-t border-[#E8E1D6] flex items-center gap-3 text-sm text-[#6B6459]">
+          <div class="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white border border-[#E8E1D6]">
+            <span class="typing-dot w-2 h-2 rounded-full bg-[#1F4D3A]"></span>
+            <span class="typing-dot w-2 h-2 rounded-full bg-[#1F4D3A]"></span>
+            <span class="typing-dot w-2 h-2 rounded-full bg-[#1F4D3A]"></span>
+          </div>
+          <span id="spinner-text">Expert Echo is thinking...</span>
+        </div>
+
+        <div class="p-5 border-t border-[#E8E1D6] bg-white space-y-3">
+          <textarea
+            id="expert-answer"
+            rows="3"
+            placeholder="Share what you noticed, exact gauge/sound cues, decisions you made, and lessons learned..."
+            class="w-full rounded-xl border border-[#E8E1D6] px-4 py-3 text-sm text-[#1F2421] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]"
+          ></textarea>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button
+              id="send-answer-btn"
+              type="button"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1F4D3A] hover:bg-[#173B2C] text-white text-sm font-semibold transition disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]"
+            >
+              <span>Send Answer</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" x2="11" y1="2" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </button>
+
+            <button
+              id="finish-extract-btn"
+              type="button"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D98E04] hover:bg-[#b87603] text-white text-sm font-semibold shadow-sm transition disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#D98E04]"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <path d="m9 15 2 2 4-4" />
+              </svg>
+              <span>Finish &amp; Extract Knowledge</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -147,12 +217,22 @@
 
   const expertSelect = document.getElementById('expert-select');
   const newExpertForm = document.getElementById('new-expert-form');
+  const chatEmptyState = document.getElementById('chat-empty-state');
   const chatPanel = document.getElementById('chat-panel');
   const chatMessages = document.getElementById('chat-messages');
   const spinner = document.getElementById('gemini-spinner');
   const spinnerText = document.getElementById('spinner-text');
+  const answersProgress = document.getElementById('answers-progress');
 
-  function setBusy(isBusy, label = 'Gemini is thinking...') {
+  function updateExpertPreview() {
+    const selectedOpt = expertSelect.options[expertSelect.selectedIndex];
+    if (!selectedOpt || selectedOpt.value === '__new__') return;
+    document.getElementById('selected-expert-avatar').textContent = selectedOpt.dataset.initials || 'EX';
+    document.getElementById('selected-expert-name').textContent = selectedOpt.dataset.name || selectedOpt.textContent;
+    document.getElementById('selected-expert-meta').textContent = `${selectedOpt.dataset.role || ''} · ${selectedOpt.dataset.years || '0'} yrs`;
+  }
+
+  function setBusy(isBusy, label = 'Expert Echo is thinking...') {
     spinnerText.textContent = label;
     spinner.classList.toggle('hidden', !isBusy);
     document.getElementById('start-interview-btn').disabled = isBusy;
@@ -162,25 +242,29 @@
 
   function renderTranscript(transcript) {
     chatMessages.innerHTML = '';
+    let answeredCount = 0;
     for (const turn of transcript) {
       const isInterviewer = turn.role === 'interviewer' || turn.role === 'assistant';
+      if (!isInterviewer) answeredCount += 1;
+
       const wrapper = document.createElement('div');
       wrapper.className = isInterviewer ? 'flex justify-start' : 'flex justify-end';
 
       const bubble = document.createElement('div');
       bubble.className = isInterviewer
-        ? 'max-w-[85%] rounded-2xl rounded-tl-sm bg-white border border-slate-200 px-4 py-3 text-sm text-slate-800 shadow-sm'
-        : 'max-w-[85%] rounded-2xl rounded-tr-sm bg-[#0f172a] text-white px-4 py-3 text-sm shadow-sm';
+        ? 'max-w-[85%] rounded-2xl rounded-tl-sm bg-white border border-[#E8E1D6] px-4 py-3.5 text-sm text-[#1F2421] shadow-soft fade-in-card'
+        : 'max-w-[85%] rounded-2xl rounded-tr-sm bg-[#E3EFE7] border border-[#1F4D3A]/15 px-4 py-3.5 text-sm text-[#1F2421] shadow-soft fade-in-card';
 
       bubble.innerHTML = `
-        <div class="text-[11px] font-semibold uppercase tracking-wider mb-1 ${isInterviewer ? 'text-[#0d9488]' : 'text-teal-300'}">
-          ${isInterviewer ? 'AI Interviewer' : 'Domain Expert'}
+        <div class="text-[11px] font-semibold uppercase tracking-wider mb-1 ${isInterviewer ? 'text-[#1F4D3A]' : 'text-[#173B2C]'}">
+          ${isInterviewer ? 'Expert Echo' : 'Domain Expert'}
         </div>
         <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(turn.content)}</div>
       `;
       wrapper.appendChild(bubble);
       chatMessages.appendChild(wrapper);
     }
+    answersProgress.textContent = `Questions answered: ${answeredCount}`;
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
 
@@ -190,6 +274,7 @@
     } else {
       previousExpertValue = expertSelect.value;
       newExpertForm.classList.add('hidden');
+      updateExpertPreview();
     }
   });
 
@@ -197,6 +282,7 @@
     newExpertForm.classList.add('hidden');
     if (previousExpertValue && previousExpertValue !== '__new__') {
       expertSelect.value = previousExpertValue;
+      updateExpertPreview();
     }
   });
 
@@ -217,13 +303,22 @@
         method: 'POST',
         body: JSON.stringify({ name, role, years_experience: years, organization }),
       });
+      const parts = created.name.trim().split(/\s+/);
+      const initials = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : created.name.slice(0, 2).toUpperCase();
+
       const opt = document.createElement('option');
       opt.value = created.id;
-      opt.textContent = `${created.name} — ${created.role} (${created.years_experience} yrs, ${created.organization})`;
+      opt.dataset.name = created.name;
+      opt.dataset.role = created.role;
+      opt.dataset.years = created.years_experience;
+      opt.dataset.initials = initials;
+      opt.textContent = `${created.name} — ${created.role} (${created.years_experience} yrs)`;
+
       const newOpt = expertSelect.querySelector('option[value="__new__"]');
       expertSelect.insertBefore(opt, newOpt);
       expertSelect.value = String(created.id);
       previousExpertValue = String(created.id);
+      updateExpertPreview();
       newExpertForm.classList.add('hidden');
       document.getElementById('new-expert-name').value = '';
       document.getElementById('new-expert-role').value = '';
@@ -250,8 +345,9 @@
       return;
     }
 
+    chatEmptyState.classList.add('hidden');
     chatPanel.classList.remove('hidden');
-    setBusy(true, 'Gemini is preparing the opening scenario question...');
+    setBusy(true, 'Preparing the opening scenario question...');
     try {
       const data = await apiFetch('/api/interviews', {
         method: 'POST',
@@ -285,7 +381,7 @@
       return;
     }
 
-    setBusy(true, 'Gemini is generating a follow-up question...');
+    setBusy(true, 'Thinking of a follow-up question...');
     try {
       const data = await apiFetch(`/api/interviews/${currentInterviewId}/message`, {
         method: 'POST',
@@ -306,7 +402,7 @@
       showBanner('interview-banner', 'Start an interview first.');
       return;
     }
-    setBusy(true, 'Gemini is extracting structured draft knowledge records...');
+    setBusy(true, 'Extracting structured knowledge drafts for your review...');
     try {
       const data = await apiFetch(`/api/interviews/${currentInterviewId}/extract`, {
         method: 'POST',

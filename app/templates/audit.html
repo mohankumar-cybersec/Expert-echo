@@ -1,86 +1,120 @@
 {% extends "base.html" %}
-{% block title %}Audit Log — Expert Echo{% endblock %}
+{% block title %}Trust &amp; accountability log — Expert Echo{% endblock %}
+
+{% set icons = {
+  'agent': '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M8 4h8M9 14h.01M15 14h.01"/>',
+  'approve': '<path d="M20 6 9 17l-5-5"/>',
+  'revoke': '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  'restore': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  'retag': '<path d="M20.59 13.41 13.42 20.6a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>',
+  'reject': '<path d="M18 6 6 18M6 6l12 12"/>',
+  'extract': '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/>',
+  'edit': '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+} %}
+{% set tones = {
+  'agent': 'bg-[#E3EFE7] text-[#1F4D3A]',
+  'approve': 'bg-[#E3EFE7] text-[#1F4D3A]',
+  'revoke': 'bg-[#F8E4E1] text-[#9B2C1F]',
+  'restore': 'bg-[#FBF0D9] text-[#8A5A00]',
+  'retag': 'bg-[#F1EDE6] text-[#6B6459]',
+  'reject': 'bg-[#F8E4E1] text-[#9B2C1F]',
+  'extract': 'bg-[#FBF0D9] text-[#8A5A00]',
+  'edit': 'bg-[#F1EDE6] text-[#6B6459]',
+} %}
+{% set verbs = {
+  'approve': 'approved and shared',
+  'revoke': 'revoked access to',
+  'restore': 'restored sharing of',
+  'retag': 're-tagged',
+  'reject': 'rejected',
+  'extract': 'extracted',
+  'edit': 'edited',
+} %}
+{% set tool_labels = {
+  'search_expert_knowledge': 'searched expert knowledge',
+  'get_knowledge_record': 'opened a knowledge record',
+  'list_knowledge_gaps': 'checked knowledge gaps',
+  'suggest_interview_questions': 'asked for interview questions',
+} %}
 
 {% block content %}
-<div class="space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<div class="space-y-8">
+  <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-5">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Audit Log</h1>
-      <p class="text-sm text-slate-600 mt-1">
-        Complete, chronological trace of expert edits/approvals/revocations and MCP AI agent queries.
+      <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#D98E04]">Accountability</p>
+      <h1 class="font-serif text-4xl font-semibold tracking-tight mt-1">Trust &amp; accountability log</h1>
+      <p class="text-[#6B6459] mt-2 max-w-2xl">
+        Every approval, every revocation and every time an AI agent reads an expert's knowledge is recorded here.
       </p>
     </div>
-
-    <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 shadow-sm">
-      {% set filters = [('all', 'All'), ('agent', 'Agent access'), ('expert', 'Expert actions')] %}
-      {% for key, label in filters %}
-      <a
-        href="/audit?filter={{ key }}"
-        class="px-3.5 py-1.5 rounded-lg text-sm font-medium transition {{ 'bg-[#0d9488] text-white' if active_filter == key else 'text-slate-600 hover:text-slate-900' }}"
-      >
-        {{ label }}
-      </a>
+    <div class="inline-flex rounded-xl border border-[#E8E1D6] bg-white p-1 shadow-soft shrink-0">
+      {% for key, label in [('all', 'All'), ('agent', 'AI agent access'), ('expert', 'Expert actions')] %}
+      <a href="/audit?filter={{ key }}"
+        class="px-4 py-2 rounded-lg text-sm font-medium transition {{ 'bg-[#1F4D3A] text-[#FAF7F2]' if active_filter == key else 'text-[#6B6459] hover:text-[#1F2421]' }}">{{ label }}</a>
       {% endfor %}
     </div>
   </div>
 
-  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="min-w-full divide-y divide-slate-200 text-sm">
-        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-          <tr>
-            <th class="px-4 py-3">Timestamp</th>
-            <th class="px-4 py-3">Actor</th>
-            <th class="px-4 py-3">Action / Query</th>
-            <th class="px-4 py-3">Record ID Returned / Target</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          {% if entries %}
-            {% for entry in entries %}
-            {% set is_agent = entry.actor == 'agent' %}
-            <tr class="{{ 'bg-teal-50/80 hover:bg-teal-100/70' if is_agent else 'bg-white hover:bg-slate-50' }} transition">
-              <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600 font-mono">
-                {{ entry.timestamp }}
-              </td>
-              <td class="px-4 py-3 whitespace-nowrap">
-                {% if is_agent %}
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#0d9488] text-white">
-                  agent
-                </span>
-                {% else %}
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800 border border-slate-200">
-                  {{ entry.actor }}
-                </span>
-                {% endif %}
-              </td>
-              <td class="px-4 py-3 text-slate-800">
-                <span class="font-medium">{{ entry.action }}</span>
-              </td>
-              <td class="px-4 py-3 text-xs text-slate-600">
-                {% if entry.record_id is not none %}
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white border border-slate-200 font-mono font-semibold text-slate-800">
-                  #{{ entry.record_id }}
-                </span>
-                  {% if entry.record_equipment %}
-                  <span class="ml-1.5 text-slate-600">{{ entry.record_equipment }}</span>
-                  {% endif %}
-                {% else %}
-                <span class="text-slate-400">&mdash;</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          {% else %}
-            <tr>
-              <td colspan="4" class="px-4 py-10 text-center text-slate-500">
-                No audit log entries match this filter.
-              </td>
-            </tr>
+  {% if entries %}
+  <ol class="relative bg-white rounded-2xl border border-[#E8E1D6] shadow-soft px-6 py-4">
+    {% for entry in entries %}
+    {% set t = entry.action_type if entry.action_type in icons else 'edit' %}
+    <li class="relative flex gap-4 py-4 {{ 'border-t border-[#E8E1D6]/70' if not loop.first else '' }}">
+      <div class="relative shrink-0">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center {{ tones[t] }}">
+          <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{{ icons[t]|safe }}</svg>
+        </div>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p class="text-[15px]">
+            {% if entry.is_agent %}
+              <span class="font-semibold">AI agent</span>
+              <span class="text-[#6B6459]">{{ tool_labels.get(entry.tool_name, 'used ' ~ entry.tool_name) }}</span>
+            {% else %}
+              <span class="font-semibold">{{ entry.actor }}</span>
+              <span class="text-[#6B6459]">{{ verbs.get(t, entry.action) }}</span>
+              {% if entry.record_id is not none %}
+                <span class="font-medium">{{ entry.record_equipment or ('record #' ~ entry.record_id) }}</span>
+              {% endif %}
+            {% endif %}
+          </p>
+          <time class="text-xs text-[#6B6459] whitespace-nowrap" title="{{ entry.timestamp }}">{{ entry.relative_time or entry.timestamp }}</time>
+        </div>
+
+        {% if entry.is_agent %}
+          {% if entry.tool_detail %}
+          <p class="mt-1 text-sm text-[#6B6459] font-mono truncate">{{ entry.tool_detail }}</p>
           {% endif %}
-        </tbody>
-      </table>
+          <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            <code class="px-2 py-0.5 rounded-md text-[11px] bg-[#FAF7F2] border border-[#E8E1D6] text-[#6B6459]">{{ entry.tool_name }}</code>
+            {% if entry.record_ids %}
+              <span class="text-xs text-[#6B6459] ml-1">received</span>
+              {% for rid in entry.record_ids %}
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#E3EFE7] text-[#1F4D3A]">#{{ rid }}</span>
+              {% endfor %}
+            {% else %}
+              <span class="text-xs text-[#6B6459] ml-1">no expert records returned</span>
+            {% endif %}
+          </div>
+        {% elif entry.record_id is not none %}
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#6B6459]">
+            <span class="px-2 py-0.5 rounded-full font-semibold bg-[#F1EDE6]">#{{ entry.record_id }}</span>
+            {% if entry.record_area %}<span>{{ entry.record_area }}</span>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="bg-white rounded-2xl border border-[#E8E1D6] shadow-soft px-8 py-14 text-center">
+    <div class="w-14 h-14 mx-auto rounded-full bg-[#F1EDE6] text-[#6B6459] flex items-center justify-center">
+      <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>
     </div>
+    <h2 class="font-serif text-2xl font-semibold mt-4">Nothing logged yet</h2>
+    <p class="text-[#6B6459] mt-1">Actions will appear here as experts and AI agents use Expert Echo.</p>
   </div>
+  {% endif %}
 </div>
 {% endblock %}
