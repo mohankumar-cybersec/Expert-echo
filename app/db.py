@@ -260,3 +260,138 @@ def search_knowledge_records(
     """
     rows = conn.execute(sql, params).fetchall()
     return [dict(row) for row in rows]
+
+
+def get_approved_knowledge_record(
+    conn: sqlite3.Connection,
+    record_id: int,
+) -> dict[str, Any] | None:
+    """Fetch a single knowledge record with expert attribution if approved and non-private."""
+    row = conn.execute(
+        """
+        SELECT
+            kr.*,
+            e.name AS expert_name,
+            e.role AS expert_role,
+            e.years_experience AS expert_years_experience,
+            e.organization AS expert_organization
+        FROM knowledge_records kr
+        JOIN experts e ON e.id = kr.expert_id
+        WHERE kr.id = ?
+          AND kr.status = 'approved'
+          AND kr.access != 'private'
+        """,
+        (record_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def _normalize_slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+
+def _record_matches_scenario(record: dict[str, Any], scenario_name: str) -> bool:
+    """Return True if an approved record covers the given scenario."""
+    scenario_slug = _normalize_slug(scenario_name)
+    tags = [
+        _normalize_slug(tag)
+        for tag in str(record.get("scenario_tags", "")).split(",")
+        if tag.strip()
+    ]
+    if scenario_slug and scenario_slug in tags:
+        return True
+
+    phrase = re.sub(r"[^a-z0-9]+", " ", scenario_name.lower()).strip()
+    searchable = " ".join(
+        str(record.get(col, ""))
+        for col in ("equipment_or_process", "situation", "troubleshooting", "lessons_learned", "scenario_tags")
+    )
+    searchable_norm = re.sub(r"[^a-z0-9]+", " ", searchable.lower())
+    if phrase and phrase in searchable_norm:
+        return True
+
+    tokens = [tok for tok in phrase.split() if len(tok) >= 3]
+    return bool(tokens) and all(tok in searchable_norm for tok in tokens)
+
+
+def compute_area_gaps(conn: sqlite3.Connection, area: str) -> dict[str, Any]:
+    """Compute scenario coverage (covered/thin/missing) using approved, non-private records."""
+    scenario_rows = conn.execute(
+        """
+        SELECT id, area, name, description
+        FROM scenarios
+        WHERE LOWER(area) = LOWER(?)
+        ORDER BY id ASC
+        """,
+        (area,),
+    ).fetchall()
+
+    record_rows = conn.execute(
+        """
+        SELECT
+            kr.*,
+            e.name AS expert_name,
+            e.role AS expert_role,
+            e.years_experience AS expert_years_experience,
+            e.organization AS expert_organization
+        FROM knowledge_records kr
+        JOIN experts e ON e.id = kr.expert_id
+        WHERE LOWER(kr.area) = LOWER(?)
+          AND kr.status = 'approved'
+          AND kr.access != 'private'
+        ORDER BY kr.id ASC
+        """,
+        (area,),
+    ).fetchall()
+    records = [dict(r) for r in record_rows]
+
+    scenario_items: list[dict[str, Any]] = []
+    counts = {"covered": 0, "thin": 0, "missing": 0}
+
+    for sc in scenario_rows:
+        matched = [rec for rec in records if _record_matches_scenario(rec, sc["name"])]
+        match_count = len(matched)
+        if match_count >= 2:
+            coverage = "covered"
+        elif match_count == 1:
+            coverage = "thin"
+        else:
+            coverage = "missing"
+        counts[coverage] += 1
+
+        scenario_items.append(
+            {
+                "id": sc["id"],
+                "name": sc["name"],
+                "description": sc["description"],
+                "coverage_status": coverage,
+                "matching_record_count": match_count,
+                "matching_records": [
+                    {
+                        "record_id": r["id"],
+                        "equipment_or_process": r["equipment_or_process"],
+                        "classification": r["classification"],
+                        "recorded_at": r["recorded_at"],
+                        "approved_at": r["approved_at"],
+                        "contributor": {
+                            "name": r["expert_name"],
+                            "role": r["expert_role"],
+                            "years_experience": r["expert_years_experience"],
+                            "organization": r["expert_organization"],
+                        },
+                    }
+                    for r in matched
+                ],
+            }
+        )
+
+    return {
+        "area": area,
+        "summary": {
+            "total_scenarios": len(scenario_items),
+            "approved_non_private_records": len(records),
+            **counts,
+        },
+        "scenarios": scenario_items,
+        "approved_records": records,
+    }

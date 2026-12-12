@@ -118,3 +118,19 @@ class ScenarioBase(BaseModel):
 
 class Scenario(ScenarioBase):
     id: int
+
+
+class SuggestedQuestion(BaseModel):
+    """Single interview question suggested by Gemini to close a knowledge gap."""
+
+    scenario: str = Field(description="Target scenario name.")
+    question: str = Field(description="Practical, scenario-based interview question.")
+    focus_area: str = Field(
+        description="What tacit knowledge this question aims to uncover (e.g. cues, thresholds, workarounds)."
+    )
+
+
+class SuggestedQuestionsPayload(BaseModel):
+    """Structured list of gap-closing interview questions returned by Gemini."""
+
+    questions: list[SuggestedQuestion] = Field(default_factory=list)

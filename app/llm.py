@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from app.models import ExtractedRecordsPayload
+from app.models import ExtractedRecordsPayload, SuggestedQuestionsPayload
 
 load_dotenv()
 
@@ -187,3 +187,61 @@ def extract_records(transcript: Any, expert: Any, area: str) -> list[dict[str, A
         results.append(record_dict)
 
     return results
+
+
+def suggest_gap_questions(
+    area: str,
+    gap_scenarios: list[dict[str, Any]],
+    scenario: str | None = None,
+) -> list[dict[str, str]]:
+    """Generate targeted interview questions via Gemini to close missing/thin scenario gaps."""
+    client = _get_client()
+
+    if scenario:
+        scenario_block = f"Focused Scenario: {scenario}\n"
+    else:
+        scenario_block = ""
+
+    if gap_scenarios:
+        lines = [
+            f"- {item['name']} ({item['coverage_status']}): {item['description']}"
+            for item in gap_scenarios
+        ]
+        gaps_text = "\n".join(lines)
+    else:
+        gaps_text = f"- {scenario or 'General operational edge cases in ' + area}"
+
+    system_instruction = (
+        "You design high-signal, scenario-based interview questions to capture "
+        "undocumented expert operational knowledge.\n"
+        "Guidelines:\n"
+        "- Focus on missing or thin scenarios in the operational area.\n"
+        "- Ask practical, concrete questions that draw out sensory cues, decision "
+        "thresholds, manual overrides, failure cascades, and safety trade-offs.\n"
+        "- Generate 3 to 5 distinct questions."
+    )
+
+    prompt = (
+        f"Operational Area: {area}\n"
+        f"{scenario_block}\n"
+        f"Scenarios needing coverage:\n{gaps_text}\n\n"
+        "Generate targeted interview questions matching the required JSON schema."
+    )
+
+    response = client.models.generate_content(
+        model=DEFAULT_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=SuggestedQuestionsPayload,
+            temperature=0.4,
+        ),
+    )
+
+    raw_text = (response.text or "").strip()
+    if not raw_text:
+        return []
+
+    parsed = SuggestedQuestionsPayload.model_validate_json(raw_text)
+    return [q.model_dump() for q in parsed.questions]

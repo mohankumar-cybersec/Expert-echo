@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for Expert Echo."""
+"""FastAPI entrypoint for Expert Echo with FastMCP mounted at /mcp (streamable HTTP)."""
 
 from __future__ import annotations
 
@@ -10,15 +10,19 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from app.db import get_db, init_db
+from app.mcp_server import mcp
 
 load_dotenv()
 
+mcp_app = mcp.http_app(path="/", transport="streamable-http")
+
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    """Ensure the SQLite schema and FTS5 index exist on startup."""
+async def lifespan(fastapi_app: FastAPI):
+    """Initialize SQLite schema and manage FastMCP streamable-HTTP session lifespan."""
     init_db()
-    yield
+    async with mcp_app.lifespan(fastapi_app):
+        yield
 
 
 app = FastAPI(
@@ -45,8 +49,12 @@ def root() -> dict[str, str]:
     return {
         "app": "Expert Echo",
         "status": "backend initialized",
+        "mcp_endpoint": "/mcp",
         "docs": "/docs",
     }
+
+
+app.mount("/mcp", mcp_app)
 
 
 if __name__ == "__main__":
